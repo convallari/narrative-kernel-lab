@@ -1,0 +1,62 @@
+{
+  "benchmark": "memory-protocol-structural-guarantees",
+  "scope": "确定性结构安全性微基准；不衡量 LLM 生成质量、玩家体验或长期剧情质量",
+  "variants": [
+    {
+      "variant": "全局对话历史",
+      "description": "所有角色共享文本历史，没有结构化状态",
+      "guarantees": {
+        "承诺跨无关事件保持可查询": false,
+        "私有事件不会泄漏给局外角色": false,
+        "终态承诺不能再次迁移": false,
+        "过期写入会被拒绝": false,
+        "重复事务不会产生重复效果": false,
+        "批量写入失败时不会留下部分状态": false
+      },
+      "passed": 0,
+      "total": 6
+    },
+    {
+      "variant": "角色事件日志",
+      "description": "事件按观察者隔离，但没有持续性对象",
+      "guarantees": {
+        "承诺跨无关事件保持可查询": false,
+        "私有事件不会泄漏给局外角色": true,
+        "终态承诺不能再次迁移": false,
+        "过期写入会被拒绝": false,
+        "重复事务不会产生重复效果": false,
+        "批量写入失败时不会留下部分状态": false
+      },
+      "passed": 1,
+      "total": 6
+    },
+    {
+      "variant": "角色事件 + 类型化循环",
+      "description": "具备持续性对象和基本迁移规则，没有事务层",
+      "guarantees": {
+        "承诺跨无关事件保持可查询": true,
+        "私有事件不会泄漏给局外角色": true,
+        "终态承诺不能再次迁移": true,
+        "过期写入会被拒绝": false,
+        "重复事务不会产生重复效果": false,
+        "批量写入失败时不会留下部分状态": false
+      },
+      "passed": 3,
+      "total": 6
+    },
+    {
+      "variant": "完整事务协议",
+      "description": "角色观察、类型化循环、来源、版本、幂等与原子提交",
+      "guarantees": {
+        "承诺跨无关事件保持可查询": true,
+        "私有事件不会泄漏给局外角色": true,
+        "终态承诺不能再次迁移": true,
+        "过期写入会被拒绝": true,
+        "重复事务不会产生重复效果": true,
+        "批量写入失败时不会留下部分状态": true
+      },
+      "passed": 6,
+      "total": 6
+    }
+  ]
+}

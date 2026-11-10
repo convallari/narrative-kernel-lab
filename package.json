@@ -1,0 +1,21 @@
+{
+  "name": "narrative-kernel-lab",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "A topic-neutral research kernel for transactional world evolution and structured character memory in AI games.",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "example": "node examples/diplomatic-scene.ts",
+    "benchmark": "node src/experiments/protocol-benchmark.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "typescript": "^6.0.3"
+  }
+}

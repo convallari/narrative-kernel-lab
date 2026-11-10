@@ -1,0 +1,36 @@
+export type WorldEngineErrorCode =
+  | "INVALID_TEXT"
+  | "DUPLICATE_PROPOSAL_MISMATCH"
+  | "STALE_REVISION"
+  | "INVALID_EVENT_REVISION"
+  | "DUPLICATE_EVENT_ID"
+  | "NO_ACTIVE_SCENE"
+  | "UNKNOWN_ACTION"
+  | "ACTION_ACTOR_MISMATCH"
+  | "ACTOR_NOT_PRESENT"
+  | "UNKNOWN_ACTOR"
+  | "UNKNOWN_LOCATION"
+  | "UNKNOWN_AUDIENCE"
+  | "EFFECT_NOT_ALLOWED"
+  | "TARGET_NOT_ALLOWED"
+  | "DUPLICATE_MEMORY_ID"
+  | "UNKNOWN_COMMITMENT"
+  | "COMMITMENT_OWNERSHIP_MISMATCH"
+  | "ILLEGAL_COMMITMENT_TRANSITION"
+  | "MULTIPLE_EFFECTS_ON_MEMORY"
+  | "UNADDRESSED_COMMITMENT_RECIPIENT"
+  | "KNOWLEDGE_WITHOUT_OBSERVATION"
+  | "UNKNOWN_ATTRACTOR"
+  | "ATTRACTOR_NOT_ALLOWED"
+  | "ATTRACTOR_PREREQUISITE_MISSING"
+  | "ATTRACTOR_ALREADY_SATISFIED";
+
+export class WorldEngineError extends Error {
+  readonly code: WorldEngineErrorCode;
+
+  constructor(code: WorldEngineErrorCode, message: string) {
+    super(message);
+    this.name = "WorldEngineError";
+    this.code = code;
+  }
+}
