@@ -9,7 +9,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tests](https://img.shields.io/badge/tests-172%20passing-2ea44f)](#验证)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+[![License: All Rights Reserved](https://img.shields.io/badge/license-All%20Rights%20Reserved-red)](NOTICE.md)
 
 ## 项目简介
 
@@ -101,4 +101,6 @@ archive/        历史版本归档（legacy canvas / lab / pages）
 
 ## License
 
-本项目基于 [MIT License](LICENSE) 开源，允许自由使用、修改与分发，保留版权声明即可。
+Copyright © 2026 Xiaoyu Zhang。**保留所有权利（All Rights Reserved）。**
+
+未经版权人事先书面许可，任何人不得复制、修改、分发本仓库中的代码、文档与演示素材，也不得将其用于商业用途。在 GitHub 平台内查看与 fork 遵循 GitHub 服务条款，不构成额外授权。完整声明见 [NOTICE.md](NOTICE.md)。
