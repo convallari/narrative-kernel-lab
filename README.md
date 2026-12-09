@@ -1,82 +1,117 @@
 # Narrative Kernel Lab
 
-一个从已运行 AI 游戏中提炼出来的独立研究项目，用来研究两件事：
+> 面向 AI 互动叙事与游戏玩法验证的可视化研究型运行时。
+>
+> **核心主张：让叙事状态、角色记忆和 AI 行为都成为可检查、可回放、可实验的系统。**
+>
+> A visual research runtime for AI interactive storytelling: make narrative state, character memory, and model behavior inspectable, replayable, and testable.
 
-1. 开放输入下，世界状态如何可靠地继续演化；
-2. NPC 如何记住自己真正知道的事、作出的承诺及其后续结果。
+[![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tests](https://img.shields.io/badge/tests-172%20passing-2ea44f)](#验证)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
-它不是《隆中对》的子目录，也不依赖原游戏才能运行。仓库只保留题材无关的机制、原创微型案例、实验程序和论文材料；三国剧情、游戏 UI、生产提示词、模型密钥和旧存档兼容代码都留在原项目中。
+## 项目简介
 
-## 当前可运行的成果
+Narrative Kernel Lab 是一个 topic-neutral 的 AI 互动叙事研究内核。它把传统依赖提示词和黑盒模型的角色行为，拆解为可以被编辑、验证、回放和对比的运行时结构，适合用于：
 
-- 规范世界状态：事件、事实、人物、地点、剧情吸引子和修订号；
-- 人物局部记忆：可见事件、知识来源和承诺生命周期；
-- 世界推演事务：模型只提交候选方案，程序先检查权限与前置条件，再一次性写入；
-- 可靠性保护：拒绝过期提案、重复事件、越权记忆、知识泄漏和跳过剧情前置；
-- 确定性回放：同一起点和同一组已接受提案应得到相同状态摘要；
-- 实验切片：比较全局对话、人物事件、类型化记忆和完整事务协议各自提供了什么保证。
+- AI 游戏和互动故事的玩法原型
+- 角色记忆、关系与承诺的状态管理
+- 多轮剧情的可回放实验与 A/B 对照
+- AI 产品面试中的可运行 Demo、架构展示与研究验证
 
-这些结果证明的是程序机制的结构行为，不等同于证明剧情更自然、更好玩或真实模型已经稳定。模型实验与玩家实验是下一阶段。
+项目当前包含一个本地 Web Lab，可直接查看架构、运行场景和角色状态。
 
-## 快速运行
+## 为什么值得展示
 
-需要 Node.js 24。
+### 1. Self-hosted live source
+
+记忆模块、架构节点和运行逻辑以项目源码形式存在。开发者可以直接编辑节点、查看 Diff，并观察修改如何影响后续叙事状态。
+
+### 2. Open State + Open Actions
+
+角色状态以结构化数据表达，AI 行为通过受约束的 Open Actions 进入状态演化流程。每次变化都经过校验并支持原子回滚，便于解释和调试。
+
+### 3. Architecture-under-test
+
+系统把叙事架构本身纳入测试。可以运行确定性场景、并行分支和红队用例，检查角色行为是否符合约束，而不是只凭最终文本判断效果。
+
+### 4. 面向产品原型的可视化入口
+
+- `/kernel-lab`：实时架构台，查看节点、Context 组装与状态提交
+- `/stage`：运行互动场景，观察叙事回合和角色反应
+- `/world`：编辑世界、角色和初始状态
+
+## 快速开始
+
+环境要求：Node.js 24。
 
 ```powershell
 npm install
+npm run lab
+```
+
+打开 <http://127.0.0.1:4317/>。
+
+## 验证
+
+```powershell
 npm run check
-npm run example
-npm run benchmark
 ```
 
-`npm run example` 使用一个确定性的假模型演示：人物作出承诺，程序记录承诺和来源事件，未参与现场的人物看不到私有事件。
+该命令会执行 TypeScript 类型检查和完整测试集。
 
-`npm run benchmark` 输出到 `results/protocol-benchmark/`。它用于解释每层机制的作用，不把“测试通过”包装成论文结论。
+其他常用命令：
 
-## 目录
+```powershell
+npm run example      # 运行外交场景示例
+npm run benchmark    # 运行协议基准实验
+npm run lab:once     # 启动一次本地服务
+```
+
+## 目录结构
 
 ```text
-src/
-  core/          世界状态、人物投影、提案校验、原子提交、回放
-  memory/        可单独研究的承诺记忆协议
-  experiments/   基线、消融和报告生成
-examples/        不含原游戏题材的最小案例
-test/            可复现的机制测试
-results/         实验程序生成的结果
-docs/            抽取边界、研究路线和发布检查
-paper/           论文问题、基线、指标和实验设计
+src/core/       状态、角色、效果与叙事引擎基础类型
+src/kernel/     开放动作、运行器、并行实验与解释能力
+src/extensions/ 可插拔扩展与沙箱
+src/lab/        本地 Lab 服务与 API
+apps/lab-web/   Kernel Lab、Stage、World 三个前端入口
+examples/       可运行场景与红队示例
+test/           单元测试、协议测试与架构测试
+docs/           架构、实验平台与演示文档
+scripts/        本地诊断与构建辅助脚本
+results/        基准实验输出数据
+paper/          研究计划与路线图
+archive/        历史版本归档（legacy canvas / lab / pages）
 ```
 
-## 核心流程
+## 面试讲解建议
 
-```text
-人物局部上下文
-      ↓
-模型提出“接下来发生什么”
-      ↓
-程序检查：版本、人物权限、知识来源、承诺、剧情前置
-      ↓
-全部合法 ──► 同时写入事件和状态
-任一非法 ──► 整个提案不写入，保留最后有效世界
-```
+可以用下面这条主线介绍项目：
 
-AI 负责提出可能的对白和行动，程序负责决定它们能否成为已经发生的事实。这样可以把“模型写得像发生过”与“世界中真的发生过”分开。
+> 我做了一个面向 AI 互动叙事的研究型运行时，把角色记忆、世界状态和模型行为从不可解释的 Prompt 黑盒中拆出来，变成可以编辑、测试、回放和对比的系统。这个项目同时覆盖了 AI 玩法设计、状态机、可视化调试和产品原型验证。
 
-## 与原游戏的关系
+推荐演示顺序：
 
-本项目采用语义重实现，而不是整文件搬运。机制来源、原实现位置及剥离理由记录在 [来源与边界](./docs/ORIGIN_AND_BOUNDARIES.md)；目标架构记录在 [抽取蓝图](./docs/EXTRACTION_BLUEPRINT.md)。
+1. 在 `/world` 展示角色与世界状态
+2. 在 `/stage` 运行一轮互动场景
+3. 在 `/kernel-lab` 修改一个节点或动作
+4. 运行测试，展示状态变化、审计记录和可回放结果
 
-原游戏不是本项目的依赖，也不会被本项目的测试或构建读取。两个项目可以分别安装依赖、初始化 Git、演进版本和发布。
+## 文档入口
 
-## 研究路线
+- [产品定位](PRODUCT.md)
+- [设计说明](DESIGN.md)
+- [系统架构](docs/ARCHITECTURE.md)
+- [实验平台设计](docs/EXPERIMENT_PLATFORM_DESIGN.md)
+- [演示脚本](docs/DEMO_SCRIPT.md)
+- [许可与声明](NOTICE.md)
 
-- [结构化人物记忆研究路线](./docs/MEMORY_RESEARCH_ROADMAP.md)
-- [承诺记忆协议](./docs/COMMITMENT_PROTOCOL.md)
-- [论文研究计划](./paper/RESEARCH_PLAN.md)
-- [GitHub 发布检查](./docs/GITHUB_RELEASE_CHECKLIST.md)
+## 项目状态
 
-## 当前边界
+当前版本是持续迭代中的研究原型。核心引擎、Web Lab、示例场景和测试集已经纳入仓库，后续会继续完善更多玩法模板、模型适配器和部署方式。
 
-当前版本是研究用纵向切片：单进程、单写入者、文本优先，重点验证知识隔离、承诺和原子提交。尚未实现通用向量检索、完整信念/意图/未决事项协议、真实模型适配器、Web 演示或正式玩家研究。
+## License
 
-许可证尚未确定，当前不要公开发布；见 [NOTICE.md](./NOTICE.md)。
+本项目基于 [MIT License](LICENSE) 开源，允许自由使用、修改与分发，保留版权声明即可。

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Play · 浮灯驿 · 心灯契</title>
+  <link rel="stylesheet" href="/cinema.css?v=fl4">
+  <link rel="stylesheet" href="/nav.css?v=fl4">
+</head>
+<body>
+  <header class="c-header" id="c-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span id="brand-subtitle">有状态世界运行时</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions">
+      <button id="btn-toggle-xray" type="button" title="在试玩侧栏直接展开/收起角色心理与内核裁决透视">底层透视 X-Ray</button>
+      <div class="mode-switch" role="group" aria-label="模式切换">
+        <button id="mode-replay" type="button">剧情回放</button>
+        <button id="mode-free" type="button" class="active">自由调查</button>
+      </div>
+      <div class="replay-actions" id="replay-actions" hidden>
+        <button id="btn-prev" type="button">上一镜</button>
+        <button id="btn-play" type="button">播放</button>
+        <button id="btn-next" type="button">下一镜</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="c-notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="cinema-wrap">
+    <div class="stage-col">
+      <div class="cinema-frame" id="cinema-frame">
+        <div class="bg-layer">
+          <img id="scene-img" src="" alt="">
+          <div class="bg-wash"></div>
+        </div>
+        <div class="actor-layer" id="actor-layer"></div>
+        <div class="caption-bar" id="caption-bar">
+          <span id="caption-text"></span>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side-panel" id="side-panel">
+      <!-- 可开关的实时底层透视卡片（默认展开或一键切换，让机制摆在明面上） -->
+      <section class="xray-card" id="xray-panel">
+        <div class="xray-head">
+          <p class="rack-title" style="margin:0">KERNEL X-RAY · 实时机制透视</p>
+          <a href="/kernel-lab" style="font-size:11px;color:#7fc8c0">去改记忆与管线 →</a>
+        </div>
+        <div id="xray-body" class="xray-body"></div>
+      </section>
+
+      <!-- 承诺架 -->
+      <section class="lantern-rack" id="lantern-rack" aria-label="承诺">
+        <p class="rack-title" id="rack-title">承诺</p>
+        <div class="rack-lamps" id="rack-lamps"></div>
+      </section>
+
+      <!-- 玩家真实持有物品 -->
+      <section class="inventory" id="inventory" aria-label="物品">
+        <p class="inventory-title" id="inventory-title">物品</p>
+        <div class="inventory-items" id="inventory-items"></div>
+      </section>
+
+      <!-- 自由调查控制 -->
+      <section class="free-controls" id="free-controls">
+        <div class="scene-nav" id="scene-nav" aria-label="前往地点"></div>
+        <form id="composer" class="composer">
+          <textarea id="player-input" rows="2" maxlength="4000" placeholder="你想做什么、问什么？模型只提案，内核验证并原子提交。"></textarea>
+          <button id="btn-send" type="submit">行动</button>
+        </form>
+        <p id="free-hint" class="free-hint"></p>
+        <div class="world-actions">
+          <button id="btn-rewind" type="button" hidden>↶ 撤销上一修订</button>
+          <button id="btn-reset" type="button">重置世界</button>
+          <button id="btn-load-demo" type="button">载入演示</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/cinema.js?v=fl4"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>世界与角色 · Narrative Kernel</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('nkl-theme') || 'dark';</script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/world.css">
+</head>
+<body>
+  <header class="w-header">
+    <div class="brand">
+      <strong id="hdr-world-title">Narrative Kernel</strong>
+      <span id="validate-badge" class="validate-dot ok" title="世界结构实时校验状态">✓ 结构合法</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions">
+      <select id="spec-select" aria-label="切换世界剧本" class="hdr-select"></select>
+      <button id="btn-world-meta" type="button" class="ghost-btn" title="修改世界标题、术语显示词、新建或导入导出 JSON">⚙ 世界设置</button>
+      <button id="btn-undo" type="button" class="icon-btn" title="撤销 (Ctrl+Z)" disabled>↶</button>
+      <button id="btn-redo" type="button" class="icon-btn" title="重做 (Ctrl+Shift+Z)" disabled>↷</button>
+      <button id="btn-hot-save" type="button" title="不打断正在游玩的进度，热更新角色设定与权限">热更新</button>
+      <button id="btn-save" type="button" class="primary" title="保存世界剧本并重置到开局 r0">保存世界</button>
+    </div>
+  </header>
+
+  <datalist id="asset-list"></datalist>
+  <input type="file" id="file-import" accept=".json,application/json" hidden>
+  <input type="file" id="file-upload" accept="image/*" hidden>
+
+  <main class="w-main">
+    <!-- 左栏：场景舞台预览与在场角色编排 -->
+    <section class="stage-pane">
+      <div class="stage-bar">
+        <select id="scene-select" aria-label="选择场景"></select>
+        <button id="btn-set-start" type="button" class="mini-btn">设为出生点</button>
+        <button id="btn-add-scene" type="button" class="mini-btn primary">+ 新场景</button>
+        <button id="btn-del-scene" type="button" class="mini-btn danger">删除</button>
+      </div>
+
+      <div class="stage-canvas" id="stage-canvas">
+        <div class="stage-bg">
+          <img id="stage-bg-img" src="" alt="">
+          <div class="stage-wash"></div>
+        </div>
+        <div class="stage-actors" id="stage-actors"></div>
+        <div class="stage-caption">
+          <div class="sc-scene-title" id="stage-title-display"></div>
+          <div class="sc-scene-intro" id="stage-intro-display"></div>
+        </div>
+      </div>
+
+      <div class="stage-quick-edit">
+        <div class="sq-grid">
+          <label>场景名称
+            <input id="in-scene-name" type="text" placeholder="如：客栈前堂">
+          </label>
+          <label>场景背景图
+            <div class="input-with-btn">
+              <input id="in-scene-bg" type="text" list="asset-list" placeholder="scene-xxx.jpg">
+              <button type="button" id="btn-upload-bg" class="mini-btn">上传</button>
+            </div>
+          </label>
+        </div>
+        <label class="sq-full">进入场景时的开场旁白
+          <input id="in-scene-intro" type="text" placeholder="一句简明的环境氛围描写…">
+        </label>
+
+        <div class="present-picker">
+          <div class="pp-head">本场景开局在场角色（物理位置唯一真源：点击角色即可将其开局位置移至本场景）</div>
+          <div id="present-chips" class="present-chips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：角色、物品与因果规则 -->
+    <aside class="editor-pane">
+      <div class="ep-tabs" id="ep-tabs" role="tablist">
+        <button type="button" data-tab="actors" class="active">角色与常驻地 (<span id="cnt-actors">0</span>)</button>
+        <button type="button" data-tab="storylets">⚡ 叙事节拍 (<span id="cnt-storylets">0</span>)</button>
+        <button type="button" data-tab="items">物品与因果锁 (<span id="cnt-rules">0</span>)</button>
+        <button type="button" data-tab="scenes">全部场景 (<span id="cnt-scenes">0</span>)</button>
+      </div>
+      <div id="ep-body" class="ep-body"></div>
+    </aside>
+  </main>
+
+  <!-- 世界信息、新建与导入导出弹窗（按需展开，不占主屏） -->
+  <div id="meta-modal" class="w-modal-backdrop" hidden>
+    <div class="w-modal" role="dialog" aria-modal="true" aria-labelledby="meta-modal-title">
+      <div class="w-modal-head">
+        <h3 id="meta-modal-title">世界信息与文件管理</h3>
+        <button type="button" id="btn-close-meta" class="icon-btn">✕</button>
+      </div>
+      <div class="field-grid">
+        <div class="f-item">
+          <label>世界标题</label>
+          <input id="in-meta-title" type="text" placeholder="如：浮灯驿">
+        </div>
+        <div class="f-item">
+          <label>副标题</label>
+          <input id="in-meta-sub" type="text" placeholder="如：心灯契">
+        </div>
+        <div class="f-item">
+          <label>承诺界面称呼（可选）</label>
+          <input id="in-label-commit" type="text" placeholder="默认：承诺（如：心灯）">
+        </div>
+        <div class="f-item">
+          <label>背包界面称呼（可选）</label>
+          <input id="in-label-inv" type="text" placeholder="默认：物品">
+        </div>
+      </div>
+      <div class="w-modal-tools">
+        <button id="btn-new" type="button">新建空白世界</button>
+        <button id="btn-import" type="button">导入 JSON</button>
+        <button id="btn-export" type="button">导出 JSON</button>
+        <button id="btn-done-meta" type="button" class="primary" style="margin-left:auto">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="w-notice" role="status" aria-live="polite">就绪</div>
+
+  <script type="module" src="/world.js"></script>
+</body>
+</html>

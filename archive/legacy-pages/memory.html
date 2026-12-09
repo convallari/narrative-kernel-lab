@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Memory · 记忆溯源图谱与四层认知透视</title>
+  <link rel="stylesheet" href="/memory.css?v=m2">
+  <link rel="stylesheet" href="/nav.css?v=m2">
+</head>
+<body>
+  <header class="m-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>Memory · 事件级可见性图谱 + 四层记忆与认知隔离透视</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+  </header>
+
+  <div id="notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="mem-layout">
+    <div class="mem-toolbar">
+      <div class="view-switch" role="group" aria-label="视角切换">
+        <span class="toolbar-label">认知视角切换</span>
+        <button type="button" data-view="all" class="active">全知图谱视角</button>
+        <span id="actor-views" class="actor-views"></span>
+      </div>
+      <div class="toolbar-actions">
+        <button id="load-demo" type="button">载入完整演示案例</button>
+        <a class="ghost-link" href="/kernel-lab">去 Kernel Lab 调整记忆窗口与通道 →</a>
+      </div>
+    </div>
+
+    <div class="graph-scroll" id="graph-scroll">
+      <svg id="graph" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="NPC 记忆溯源图谱"></svg>
+    </div>
+
+    <section id="node-detail" class="node-detail">
+      <p class="mono-label">FOUR-LAYER MEMORY INSPECTOR · 四层记忆与节点详情</p>
+      <p class="detail-hint">点击上方任意角色视角按钮，即可完整透视该角色的「感知边界 / 四维存储 / 真实投影 JSON / 写入权限」；或点击图谱节点查看溯源详情。</p>
+    </section>
+  </main>
+
+  <script type="module" src="/memory.js?v=m2"></script>
+</body>
+</html>

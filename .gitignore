@@ -7,3 +7,13 @@ dist/
 *.log
 .DS_Store
 Thumbs.db
+.playwright-cli/
+.impeccable/
+
+# Local build outputs, captures and release snapshots
+output/
+publish/
+
+# Local release bundles
+*.zip
+

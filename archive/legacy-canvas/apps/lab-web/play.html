@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Play · Narrative Kernel</title>
+  <link rel="stylesheet" href="/play.css">
+  <link rel="stylesheet" href="/nav.css">
+</head>
+<body>
+  <header class="play-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>叙事系统运行时</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航">
+      <a class="app-nav-link" href="/kernel-lab">Kernel Lab</a>
+      <a class="app-nav-link" href="/build">Build</a>
+      <a class="app-nav-link" href="/cinema">Play</a>
+      <a class="app-nav-link" href="/director">Director</a>
+      <a class="app-nav-link" href="/memory">Memory</a>
+      <a class="app-nav-link" href="/timeline">Timeline</a>
+    </nav>
+    <label class="scenario-picker">系统
+      <select id="graph-picker" aria-label="选择叙事系统"></select>
+    </label>
+    <button id="reset-world" type="button">新建世界</button>
+  </header>
+
+  <div id="notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="play-layout">
+    <aside class="scene-rail" aria-label="场景信息">
+      <section class="scene-card">
+        <p class="section-label">CURRENT SCENE</p>
+        <h1 id="scene-title">正在载入</h1>
+        <p id="scene-summary">读取画布中的世界状态和角色。</p>
+      </section>
+      <section class="scene-card">
+        <p class="section-label">CHARACTERS</p>
+        <div id="actors" class="actor-list"></div>
+      </section>
+      <section class="scene-card objective-card">
+        <p class="section-label">DIRECTOR NOTE</p>
+        <p id="director-note">剧情建议会在运行后显示。</p>
+      </section>
+    </aside>
+
+    <section class="story-panel" aria-label="游戏对话">
+      <div class="story-head">
+        <div>
+          <p class="section-label">PLAYTEST</p>
+          <h2>让世界回应你的选择</h2>
+        </div>
+        <div class="turn-meta"><span id="turn-count">第 0 回合</span><span id="run-state">待开始</span><select id="run-picker" aria-label="载入运行记录"><option value="">运行记录</option></select></div>
+      </div>
+      <div class="scene-stage" aria-label="空间场景">
+        <div class="scene-sky"><span class="sun-disc"></span><span class="gate-tower tower-left"></span><span class="gate-tower tower-right"></span><span class="gate-arch"></span></div>
+        <div id="scene-actors" class="scene-actors"></div>
+        <div id="scene-bubble" class="scene-bubble" hidden></div>
+        <div class="scene-location">城门外 · 当前场景</div>
+      </div>
+      <div id="story-log" class="story-log" aria-live="polite"><div class="empty-story">输入一句话，开始测试这个叙事系统。</div></div>
+      <form id="composer" class="composer">
+        <textarea id="player-input" rows="3" maxlength="4000" placeholder="你想对这个世界做什么？"></textarea>
+        <div class="composer-actions">
+          <span>自由输入会被当前画布的世界状态、记忆和导演规则处理。</span>
+          <button id="send" class="primary" type="submit">发送行动</button>
+        </div>
+      </form>
+    </section>
+
+    <aside id="trace" class="trace-panel" aria-label="运行追踪">
+      <div class="trace-head">
+        <div>
+          <p class="section-label">TRACE</p>
+          <h2>系统如何回应</h2>
+        </div>
+        <a href="/">打开 Build</a>
+      </div>
+      <section class="trace-section">
+        <h3>世界推理</h3>
+        <pre id="world-reasoning">尚未运行</pre>
+      </section>
+      <section class="trace-section">
+        <h3>NPC 选择</h3>
+        <pre id="npc-reasoning">尚未运行</pre>
+      </section>
+      <section class="trace-section">
+        <h3>剧情导演</h3>
+        <pre id="director-reasoning">尚未运行</pre>
+      </section>
+      <section class="trace-section">
+        <h3>世界状态</h3>
+        <pre id="world-state">尚未运行</pre>
+      </section>
+      <section class="trace-section">
+        <h3>NPC 记忆</h3>
+        <pre id="memory-state">尚未运行</pre>
+      </section>
+      <section class="trace-section">
+        <h3>本回合节点</h3>
+        <div id="trace-list" class="trace-list"><p class="muted">运行后显示节点执行、跳过和失败原因。</p></div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/play.js"></script>
+</body>
+</html>

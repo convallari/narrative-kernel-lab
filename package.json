@@ -8,6 +8,8 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "lab": "node --watch src/lab/server.ts",
+    "lab:once": "node src/lab/server.ts",
     "example": "node examples/diplomatic-scene.ts",
     "benchmark": "node src/experiments/protocol-benchmark.ts",
     "test": "node --test test/*.test.ts",
@@ -16,6 +18,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.2",
+    "ffmpeg-static": "^5.3.0",
+    "playwright": "^1.65.1",
     "typescript": "^6.0.3"
   }
 }

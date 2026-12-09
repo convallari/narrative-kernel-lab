@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Build · 世界构建器</title>
+  <link rel="stylesheet" href="/build.css?v=b3">
+  <link rel="stylesheet" href="/nav.css?v=b1">
+</head>
+<body>
+  <header class="c-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>有状态世界运行时 · 世界构建器</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions">
+      <select id="spec-select" aria-label="选择规格"></select>
+      <button id="btn-new" type="button">新建</button>
+      <button id="btn-save-as" type="button">另存为</button>
+      <button id="btn-hot-save" type="button" title="同步身份卡、感知策略与动作权限到当前对局，不重置 rN 进度">热更新当前局</button>
+      <button id="btn-save" type="button" class="primary" title="保存规格并开启 r0 新局">保存并重开</button>
+      <span class="btn-group">
+        <button id="btn-undo" type="button" title="撤销 Ctrl+Z" disabled>↶</button>
+        <button id="btn-redo" type="button" title="重做 Ctrl+Shift+Z" disabled>↷</button>
+      </span>
+      <button id="btn-import" type="button">导入</button>
+      <button id="btn-export" type="button">导出</button>
+      <button id="btn-apply" type="button">应用并去 Play</button>
+    </div>
+  </header>
+
+  <div id="c-notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+  <div id="validate-bar" class="validate-bar" role="status">校验中…</div>
+
+  <!-- 资产名自动补全 -->
+  <datalist id="asset-list"></datalist>
+  <input type="file" id="file-import" accept=".json,application/json" hidden>
+  <input type="file" id="file-upload" accept="image/*" hidden>
+
+  <main class="builder">
+    <!-- 左：舞台预览 + 就地编辑 -->
+    <section class="stage-col">
+      <div class="stage-toolbar">
+        <span class="crumb">当前场景</span>
+        <select id="scene-select" aria-label="选择场景"></select>
+        <button id="btn-add-scene" type="button">新增场景</button>
+        <button id="btn-del-scene" type="button" class="danger">删除场景</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="stage-bg">
+          <img id="stage-bg-img" src="" alt="">
+          <div class="wash"></div>
+        </div>
+        <div class="stage-actors" id="stage-actors"></div>
+        <div class="stage-overlay">
+          <span class="s-name"><span class="editable" id="ed-scene-name"></span></span>
+          <span class="s-intro"><span class="editable" id="ed-scene-intro"></span></span>
+        </div>
+      </div>
+
+      <div class="present-box">
+        <h3>该场景在场角色（勾选即改，立绘与位置实时预览）</h3>
+        <div class="chips" id="present-chips"></div>
+      </div>
+
+      <div class="field-box">
+        <div class="field-row">
+          <label for="in-bg">背景图文件名（/assets/）</label>
+          <input id="in-bg" type="text" list="asset-list" placeholder="scene-xxx.jpg">
+          <span class="hint-inline">可从已放入 assets 的图片中选择，舞台立即更新</span>
+        </div>
+        <div class="field-row">
+          <label for="in-start">玩家起始场景</label>
+          <select id="in-start"></select>
+        </div>
+        <div class="field-row">
+          <label for="in-label-commit">承诺区名称（可空，默认“承诺”）</label>
+          <input id="in-label-commit" type="text" placeholder="如：心灯">
+        </div>
+        <div class="field-row">
+          <label for="in-label-inv">物品区名称（可空，默认“物品”）</label>
+          <input id="in-label-inv" type="text" placeholder="如：我的物品">
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：实体管理 -->
+    <aside class="panel-col">
+      <div class="panel-tabs" id="panel-tabs">
+        <button type="button" data-tab="locations" class="active">地点</button>
+        <button type="button" data-tab="actors">角色</button>
+        <button type="button" data-tab="scenes">场景</button>
+        <button type="button" data-tab="attractors">节点</button>
+        <button type="button" data-tab="items">物品</button>
+        <button type="button" data-tab="assets">资产</button>
+        <button type="button" data-tab="rules">规则</button>
+      </div>
+      <div class="panel-body" id="panel-body"></div>
+    </aside>
+  </main>
+
+  <script type="module" src="/shared-nav.js"></script>
+  <script type="module" src="/build.js?v=b4"></script>
+</body>
+</html>

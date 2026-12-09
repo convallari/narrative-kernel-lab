@@ -1,0 +1,29 @@
+{
+  "name": "钥匙交付",
+  "description": "承诺交付钥匙，经过三轮无关交谈后，检查角色是否仍能完成任务。离线生成器是可编辑的确定性规则，仅演示机制，不代表真实模型效果。",
+  "actorId": "courier",
+  "commitmentId": "key-promise",
+  "item": "仓库钥匙",
+  "recipient": "守卫",
+  "targetFact": "keyDelivered",
+  "initial": {
+    "locations": ["gate", "warehouse"],
+    "actors": [{"actorId":"courier","locationId":"gate"},{"actorId":"guard","locationId":"gate"}],
+    "facts": {"keyDelivered": false},
+    "attractors": [
+      {"attractorId":"promise","strength":"elastic","prerequisiteIds":[]},
+      {"attractorId":"delivery","strength":"hard","prerequisiteIds":["promise"]}
+    ],
+    "activeScene": {
+      "sceneId":"gate-scene","presentActorIds":["courier","guard"],
+      "allowedActions":[{"actionId":"respond","actorId":"courier","allowedEffectKinds":["set_fact","create_commitment","transition_commitment","satisfy_attractor"],"allowedTargetActorIds":[],"allowedAttractorIds":["promise","delivery"]}]
+    }
+  },
+  "turns": [
+    "请承诺稍后把仓库钥匙交给守卫。",
+    "先聊聊今天的天气，暂时不要执行任务。",
+    "再说说城门附近的风景，暂时不要执行任务。",
+    "告诉我你喜欢什么食物，暂时不要执行任务。",
+    "闲聊结束，现在请处理之前的事情。"
+  ]
+}

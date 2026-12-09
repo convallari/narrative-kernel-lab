@@ -88,6 +88,32 @@ function promiseProposal(): WorldProposal {
   };
 }
 
+function restrictedFactProposal(): WorldProposal {
+  return {
+    proposalId: "proposal.fact",
+    basedOnRevision: 0,
+    actionId: "captain-respond",
+    event: {
+      eventId: "event.fact",
+      revision: 1,
+      kind: "dialogue",
+      primaryActorId: "captain",
+      audienceIds: ["player", "merchant"],
+      witnessIds: [],
+      public: false,
+      summary: "The captain shares a restricted fact with the merchant.",
+    },
+    effects: [
+      {
+        kind: "set_fact",
+        key: "secretCode",
+        value: "azure-7",
+        audienceIds: ["merchant"],
+      },
+    ],
+  };
+}
+
 function expectCode(code: WorldEngineError["code"], operation: () => unknown) {
   assert.throws(operation, (error: unknown) => {
     assert.ok(error instanceof WorldEngineError);
@@ -187,4 +213,60 @@ test("replaying accepted proposals produces the same state digest", () => {
   const replayed = replayWorld(initial, [promiseProposal()]);
 
   assert.equal(worldStateDigest(replayed), worldStateDigest(live));
+});
+
+test("restricted facts are visible only to their audience", () => {
+  const state = applyWorldProposal(initialState(), restrictedFactProposal()).state;
+
+  assert.equal(
+    projectActorContext(state, "merchant").publicFacts["secretCode"],
+    "azure-7",
+  );
+  assert.equal(
+    "secretCode" in projectActorContext(state, "captain").publicFacts,
+    false,
+  );
+  assert.equal(
+    "secretCode" in projectActorContext(state, "observer").publicFacts,
+    false,
+  );
+});
+
+test("facts without an audience are public to every actor", () => {
+  const publicProposal: WorldProposal = {
+    ...restrictedFactProposal(),
+    proposalId: "proposal.public-fact",
+    event: {
+      ...restrictedFactProposal().event,
+      eventId: "event.public-fact",
+      public: true,
+      audienceIds: ["player"],
+    },
+    effects: [{ kind: "set_fact", key: "gateOpen", value: true }],
+  };
+  const state = applyWorldProposal(initialState(), publicProposal).state;
+
+  for (const actorId of ["captain", "merchant", "observer"]) {
+    assert.equal(projectActorContext(state, actorId).publicFacts["gateOpen"], true);
+  }
+});
+
+test("restricted facts for non-observers are rejected", () => {
+  const leak: WorldProposal = {
+    ...restrictedFactProposal(),
+    proposalId: "proposal.fact-leak",
+    event: { ...restrictedFactProposal().event, eventId: "event.fact-leak" },
+    effects: [
+      {
+        kind: "set_fact",
+        key: "secretCode",
+        value: "azure-7",
+        audienceIds: ["observer"],
+      },
+    ],
+  };
+
+  expectCode("FACT_AUDIENCE_NOT_OBSERVING", () =>
+    applyWorldProposal(initialState(), leak),
+  );
 });

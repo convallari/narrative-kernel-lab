@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Director · 双栏实时交互与内核监控台</title>
+  <link rel="stylesheet" href="/director.css?v=d2">
+  <link rel="stylesheet" href="/nav.css?v=d2">
+</head>
+<body>
+  <header class="d-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>Director View · 左侧直接交互试玩 + 右侧全量内核与四维心理实时监控</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+  </header>
+
+  <div id="d-notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="director-layout">
+    <!-- 左：实时玩家画面 + 直接行动控制 -->
+    <section class="player-pane">
+      <div class="pane-head">
+        <span class="pane-title">STAGE · 玩家实时舞台（可直接在此移动与对话）</span>
+        <div class="player-controls">
+          <button type="button" id="d-rewind" hidden>↶ 撤销上一修订</button>
+          <button type="button" id="d-scripted-reject" title="发送一笔试图跳过前置链的测试提案，观察内核拦截回滚">触发越权拦截演练</button>
+          <button type="button" id="d-redteam" title="运行确定性 8 类越权红队校验">运行 8 项护栏自检</button>
+          <button type="button" id="d-reset">重置 r0</button>
+        </div>
+      </div>
+
+      <div class="player-frame">
+        <iframe id="player-view" src="/cinema?clean=1&amp;mode=free&amp;embed=monitor" title="玩家实时舞台" allow="autoplay"></iframe>
+      </div>
+
+      <div class="director-action-bar">
+        <div id="d-scene-bar" class="d-scene-bar"></div>
+        <form id="d-composer" class="d-composer">
+          <input id="d-input" type="text" placeholder="直接在导演台以玩家身份发话或行动，左右双栏同步刷新…">
+          <button type="submit" id="d-send" class="primary">执行回合</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 右：全量内核与记忆实时监控 -->
+    <section class="monitor-pane">
+      <div class="mon-head">
+        <span class="mono-label">LIVE KERNEL &amp; MEMORY MONITOR</span>
+        <span class="revision-badge mono">r<span id="m-revision">0</span></span>
+      </div>
+
+      <div class="mon-block" id="block-last-turn">
+        <p class="mono-label">LAST TURN · 最近回合裁决与状态 DIFF</p>
+        <div id="m-last-turn" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block" id="block-redteam" hidden>
+        <p class="mono-label">SECURITY SELF-CHECK · 8 类确定性拦截护栏自检</p>
+        <div id="m-redteam" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">LOCATION &amp; SCENE · 当前场景与在场角色</p>
+        <div id="m-location" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">ACTOR MINDS &amp; KNOWLEDGE · 角色四维心理与记忆统计</p>
+        <div id="m-minds" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">COMMITMENTS · 承诺状态机</p>
+        <div id="m-commitments" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">ITEMS · 实物与归属</p>
+        <div id="m-items" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">FACTS &amp; CUSTOM STATE · 世界事实与自定义通道</p>
+        <div id="m-facts" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">ATTRACTORS · 因果节点进度</p>
+        <div id="m-attractors" class="mon-lines"></div>
+      </div>
+
+      <div class="mon-block">
+        <p class="mono-label">EVENTS · 最近事件日志</p>
+        <div id="m-events" class="mon-lines"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/director.js?v=d2"></script>
+</body>
+</html>

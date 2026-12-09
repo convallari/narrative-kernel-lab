@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timeline · 修订时间线与一键时光回退</title>
+  <link rel="stylesheet" href="/timeline.css?v=tl2">
+  <link rel="stylesheet" href="/nav.css?v=tl2">
+</head>
+<body>
+  <header class="t-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>Timeline · 原子提交历史 Diff、承诺状态机与任意修订回退分叉测试</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+  </header>
+
+  <div id="notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="tl-layout">
+    <section class="panel timeline-panel">
+      <div class="panel-head">
+        <h2>世界修订时间线（支持一键时光回退分叉重测）</h2>
+        <span class="panel-hint">展开任意修订查看完整状态 Diff（事实/知识/承诺/心理/物品/自定义状态），点击「回退到此修订」可立即回到那一刻改参数重测</span>
+      </div>
+      <div id="world-timeline" class="world-timeline"></div>
+    </section>
+
+    <section class="panel commitment-panel">
+      <div class="panel-head">
+        <h2>承诺契约状态机</h2>
+        <span class="panel-hint">每个承诺带发起者、对象、来源事件与终结事件溯源</span>
+      </div>
+      <div id="commitment-cards" class="commitment-cards"></div>
+    </section>
+
+    <section class="panel facts-panel">
+      <div class="panel-head">
+        <h2>当前世界事实与自定义状态（全知审计视图）</h2>
+        <span class="panel-hint">标明公共事实、受众受限事实与自定义状态命名空间</span>
+      </div>
+      <div id="facts-now" class="facts-now"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/timeline.js?v=tl2"></script>
+</body>
+</html>

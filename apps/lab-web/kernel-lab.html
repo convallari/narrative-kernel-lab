@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>记忆与运行时架构台 · Narrative Kernel</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('nkl-theme') || 'dark';</script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/kernel-lab.css">
+</head>
+<body>
+  <header class="k-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span class="arch-badge" id="hdr-arch-name">自举架构工作台</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions">
+      <button type="button" class="ghost-btn" id="btn-save-snap" title="将当前架构保存为快照版本，供 A/B 分叉对照实验使用">📸 存为对比快照</button>
+      <button type="button" class="primary" id="btn-save-arch" title="保存当前架构并同步至游戏舞台 (Ctrl+S)">保存架构</button>
+      <a href="/stage" class="btn-go-play">进入游戏实测 →</a>
+    </div>
+  </header>
+
+  <!-- 顶部主控条：模式切换 + 架构骨架预设 + 实时观察透镜 -->
+  <div class="studio-toolbar">
+    <div class="st-left">
+      <div class="seg-switch" role="tablist">
+        <button type="button" class="seg-btn active" data-mode="ide" id="tab-ide">🕸️ 架构画布与真源码</button>
+        <button type="button" class="seg-btn" data-mode="ab" id="tab-ab">⚔️ 时光分叉 A/B 实验</button>
+        <button type="button" class="seg-btn" data-mode="raw" id="tab-raw">{ } 架构蓝图 JSON</button>
+      </div>
+
+      <div class="preset-group">
+        <span class="tb-label">骨架：</span>
+        <button type="button" class="mini-pill" data-preset="minimal">⚡ 极简直连</button>
+        <button type="button" class="mini-pill" data-preset="dramatic">🎭 群像导演</button>
+        <button type="button" class="mini-pill" data-preset="reflective">🧠 回合后反思</button>
+      </div>
+    </div>
+
+    <div class="st-lens">
+      <span class="tb-label">观测透镜 (r<span id="lens-rev">0</span> · ⏱<span id="lens-tick">0</span>刻)：</span>
+      <select id="lens-scene" class="compact-sel" title="切换当前游戏所在场景"></select>
+      <select id="lens-actor" class="compact-sel" title="选择要透视其脑内检索结果的角色"></select>
+      <input id="lens-query" class="lens-input" type="text" value="银匣封条到底是谁动过的？" placeholder="输入测试台词，<100ms 实时联动检索筛选…">
+      <button type="button" class="mini-pill" id="btn-step-world-tick" title="直接推演 +1 刻世界时钟，测试 Storylet 叙事节拍触发、场外焦点 NPC 自治与世界导演控场">⏩ +1 刻演化</button>
+      <button type="button" class="mini-pill accent" id="btn-load-demo-world" title="载入包含多轮私密与公开对话的真实案件进度">载入多轮测试局</button>
+    </div>
+  </div>
+
+  <!-- ==================== 模式 1：全功能交互式拓扑画布 + 双联真源码/实时数据工作台 ==================== -->
+  <main id="mode-ide" class="ide-workspace">
+    <!-- 上半屏：无限平移缩放 + 端口拉线/断线 + 右键菜单的真实有向图画布 -->
+    <section class="canvas-stage" id="canvas-stage">
+      <div class="canvas-hud-top">
+        <div class="hud-pill-group">
+          <button type="button" class="c-tool primary" id="btn-add-node">+ 添加节点</button>
+          <button type="button" class="c-tool" id="btn-undo" title="撤销画布操作 (Ctrl+Z)" disabled>↶ 撤销</button>
+          <button type="button" class="c-tool" id="btn-redo" title="重做画布操作 (Ctrl+Y)" disabled>↷ 重做</button>
+          <button type="button" class="c-tool" id="btn-auto-layout" title="按拓扑层级自动整理所有节点坐标">自动排版</button>
+        </div>
+        <span class="c-help-chip" title="• 按住节点两侧端口 ● 拖拽即可连线（双击端口快速断线）&#10;• 点击任意连线可透视流转 JSON、断线或在线中插入节点&#10;• 右键画布空白处或节点打开快捷菜单&#10;• 鼠标滚轮缩放，按住空白处拖拽平移">? 画布操作指南</span>
+      </div>
+
+      <div class="canvas-hud-bottom">
+        <button type="button" class="c-tool" id="btn-zoom-out" title="缩小">−</button>
+        <span class="zoom-readout" id="zoom-readout">100%</span>
+        <button type="button" class="c-tool" id="btn-zoom-in" title="放大">+</button>
+        <button type="button" class="c-tool" id="btn-zoom-fit" title="居中适应全部节点">适应视图</button>
+        <button type="button" class="c-tool" id="btn-canvas-max" title="最大化画布或恢复标准分屏">最大化画布</button>
+      </div>
+
+      <div class="canvas-viewport" id="canvas-viewport" tabindex="0">
+        <div class="canvas-world" id="canvas-world">
+          <svg class="canvas-wires" id="canvas-wires" width="4000" height="3000" viewBox="0 0 4000 3000">
+            <defs>
+              <marker id="wire-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--wire-active)"></path>
+              </marker>
+              <marker id="wire-arrow-sel" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--gold)"></path>
+              </marker>
+            </defs>
+            <g id="wires-layer"></g>
+            <path id="wire-preview" class="wire-preview" d="" hidden></path>
+          </svg>
+          <div class="canvas-nodes" id="canvas-nodes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 可自由上下拖拽调节高度的分屏手柄 -->
+    <div class="canvas-resizer" id="canvas-resizer" title="上下拖拽自由调节画布与代码工作台高度">
+      <span class="resizer-grip"></span>
+    </div>
+
+    <!-- 中部：可视化 Context Window 预算构成条（随连线/断线与代码改动实时跳动） -->
+    <section class="context-meter-bar" id="context-meter-bar">
+      <div class="cm-meta">
+        <strong>Context 构成</strong>
+        <span id="cm-total">0 字 · ~0 Tokens</span>
+      </div>
+      <div class="cm-track" id="cm-track"></div>
+      <div class="cm-legend" id="cm-legend"></div>
+    </section>
+
+    <!-- 下半屏：左「自举真源码 / 连线拓扑操作」 ↔ 右「<100ms 实时数据流透视」 -->
+    <section class="workbench-split" id="workbench-split">
+      <!-- 左栏：节点真源码就地编辑器 / 选中连线时的拓扑手术台 -->
+      <div class="wb-editor-pane">
+        <div class="wb-head">
+          <div class="wb-node-title">
+            <span id="ed-node-icon" class="wb-icon">💬</span>
+            <input id="ed-node-name" class="inline-title-input" type="text" value="" title="直接修改节点名称">
+            <span id="ed-node-id" class="mono-tag"></span>
+            <span id="ed-dirty-badge" class="dirty-badge" hidden>● 已修改源码</span>
+          </div>
+          <div class="wb-actions">
+            <button type="button" class="mini-pill" id="btn-dup-node" title="复制当前节点 (Ctrl+D)">复制节点</button>
+            <button type="button" class="mini-pill" id="btn-show-diff" hidden>对比出厂 Diff</button>
+            <button type="button" class="mini-pill" id="btn-reset-factory" hidden>↺ 恢复出厂源码</button>
+            <button type="button" class="mini-pill danger" id="btn-delete-entity" hidden>删除</button>
+          </div>
+        </div>
+
+        <div class="wb-filebar" id="wb-filebar">
+          <div class="file-tabs" id="ed-file-tabs"></div>
+          <div class="node-params" id="ed-node-params"></div>
+        </div>
+
+        <div class="editor-wrap">
+          <textarea id="live-code-editor" class="live-code-editor" spellcheck="false"></textarea>
+          <pre id="factory-diff-view" class="diff-view" hidden></pre>
+          <div id="edge-inspector-left" class="edge-ops-panel" hidden></div>
+        </div>
+
+        <div class="wb-foot">
+          <span id="ed-file-hint" class="foot-hint">正在编辑实际运行源码：每次改代码或拉线/断线均在右侧 <100ms 实时重算</span>
+          <span id="ed-unsaved-tip" class="unsaved-tip" hidden>有未持久化改动（点右上角「保存架构」或按 Ctrl+S 同步到游戏）</span>
+        </div>
+      </div>
+
+      <!-- 右栏：<100ms 实时数据流透视与无污染干跑测试 -->
+      <div class="wb-data-pane">
+        <div class="wb-head">
+          <div class="file-tabs" id="data-view-tabs"></div>
+          <span id="dryrun-latency" class="latency-pill">⚡ 0ms 实时联动</span>
+        </div>
+        <div id="data-pane-body" class="data-pane-body"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 模式 2：时光分叉 A/B 平行对照实验台 ==================== -->
+  <main id="mode-ab" class="ab-workspace" hidden>
+    <div class="ab-controls-card">
+      <div class="ab-row">
+        <label class="ab-field">
+          <span>历史时间锚点（基于真实对局快照，零人为篡改）</span>
+          <select id="ab-rev-select"></select>
+        </label>
+        <label class="ab-field">
+          <span>方案 A（实验组）</span>
+          <select id="ab-arch-a"></select>
+        </label>
+        <label class="ab-field">
+          <span>方案 B（对照组）</span>
+          <select id="ab-arch-b"></select>
+        </label>
+        <label class="ab-field">
+          <span>指定回应角色</span>
+          <select id="ab-actor-select"></select>
+        </label>
+      </div>
+      <div class="ab-run-row">
+        <input id="ab-player-input" type="text" value="金掌柜，封条残片和碎银都找到了，昨晚灯台边那个人是不是你？" placeholder="输入同一句玩家台词，平行送入两套记忆与运行时架构…">
+        <button type="button" class="ghost-btn" id="btn-ab-dry">🔍 静态 Context 对比 (0ms · 无需 Key)</button>
+        <button type="button" class="primary" id="btn-ab-live">⚡ 平行调用 AI 实测回应对比</button>
+      </div>
+    </div>
+
+    <div id="ab-results" class="ab-results"></div>
+  </main>
+
+  <!-- ==================== 模式 3：完整架构蓝图 JSON 直编与导入导出 ==================== -->
+  <main id="mode-raw" class="raw-workspace" hidden>
+    <div class="raw-card">
+      <div class="wb-head">
+        <div>
+          <strong style="color:var(--gold-bright)">ArchitectureBlueprint v2 完整真源码与连线拓扑 JSON</strong>
+          <span style="font-size:12px;color:var(--muted);margin-left:10px">包含 edges 有向连线、画布坐标、全部自举模块与管线节点源码</span>
+        </div>
+        <div class="wb-actions">
+          <button type="button" class="mini-pill" id="btn-raw-format">格式化</button>
+          <button type="button" class="mini-pill" id="btn-raw-import">导入 JSON</button>
+          <button type="button" class="mini-pill" id="btn-raw-export">导出 JSON</button>
+          <button type="button" class="primary mini-pill" id="btn-raw-apply">应用并保存</button>
+        </div>
+      </div>
+      <textarea id="raw-json-editor" class="live-code-editor" spellcheck="false"></textarea>
+      <input type="file" id="raw-import-file" accept=".json,application/json" hidden>
+    </div>
+  </main>
+
+  <!-- 添加任意节点（记忆模块 + 自定义 AI / JS / 路由 / 导演 / 反思 / 护栏节点）面板 -->
+  <div id="new-node-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="wb-head">
+        <strong style="color:var(--gold-bright);font-size:15px">向画布添加节点</strong>
+        <button type="button" id="btn-close-new-node" class="icon-btn">×</button>
+      </div>
+      <div class="modal-body" id="new-node-catalog"></div>
+    </div>
+  </div>
+
+  <!-- 画布右键快捷菜单 -->
+  <div id="canvas-ctx-menu" class="ctx-menu" hidden></div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="/kernel-lab.js"></script>
+</body>
+</html>

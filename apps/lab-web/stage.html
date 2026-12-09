@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>进入游戏 · Narrative Kernel</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('nkl-theme') || 'dark';</script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/stage.css">
+</head>
+<body class="player-pure">
+  <header class="s-header">
+    <div class="brand">
+      <strong id="game-title">浮灯驿</strong>
+      <span id="game-subtitle" class="brand-sub"></span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions">
+      <div id="debug-toolbar" class="debug-toolbar" hidden>
+        <button id="btn-step-tick" type="button" class="mini-btn primary" title="推进 1 刻离散世界时钟，实测 Storylet 触发与场外焦点 NPC 自主行动">⏩ 推演 +1 刻</button>
+        <button id="btn-load-demo" type="button" class="mini-btn" title="载入多回合调查快照，快速观察记忆隔离与回退">载入演示档</button>
+        <button id="btn-reset" type="button" class="mini-btn" title="重置回开局 r0">重置开局</button>
+      </div>
+      <div class="view-mode-switch" role="group" aria-label="视图模式">
+        <button id="btn-mode-player" type="button" class="active">🎮 玩家模式</button>
+        <button id="btn-mode-debug" type="button">🔧 调试模式</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage-workspace">
+    <!-- 游戏主舞台（玩家模式下居中独占、纯净沉浸） -->
+    <section class="play-column" aria-label="游戏画面与互动区">
+      <div class="stage-viewport">
+        <div class="cinema-frame" id="cinema-frame">
+          <div class="bg-layer">
+            <img id="scene-img" src="" alt="">
+            <div class="bg-wash"></div>
+          </div>
+          <div class="actor-layer" id="actor-layer"></div>
+          <div class="caption-bar" id="caption-bar">
+            <span id="caption-text"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="play-console" id="play-console">
+        <!-- 场景切换条与离散时刻 -->
+        <div class="console-top">
+          <div class="scene-nav-wrap">
+            <span class="world-clock-pill" id="world-clock-pill" title="离散世界时刻（随跨场景移动与回合推进）">⏱ 第 0 刻</span>
+            <span class="c-label">前往</span>
+            <div id="scene-nav" class="scene-nav"></div>
+          </div>
+          <button id="btn-rewind-step" type="button" class="mini-btn ghost-undo" hidden>↶ 撤回上一步</button>
+        </div>
+
+        <!-- 轻量状态栏：玩家模式下仅当确实持有物品或存在承诺时才自然浮现，绝不展示空白调试框 -->
+        <div id="hud-strips" class="hud-strips" hidden>
+          <div id="hud-inventory" class="hud-group" hidden>
+            <span class="hud-label" id="inventory-title">随身物品</span>
+            <div id="inventory-items" class="hud-items"></div>
+          </div>
+          <div id="hud-commitments" class="hud-group" hidden>
+            <span class="hud-label" id="rack-title">契约</span>
+            <div id="rack-lamps" class="hud-lamps"></div>
+          </div>
+        </div>
+
+        <!-- 未配 Key 时的温和提示条（配好 Key 后完全隐藏） -->
+        <div id="no-key-bar" class="no-key-bar" hidden>
+          <span>尚未配置 AI 模型密钥，暂无法自由对话。</span>
+          <div class="nk-actions">
+            <button type="button" id="btn-open-key" class="mini-btn primary">配置模型 Key</button>
+            <button type="button" id="btn-go-debug-sim" class="mini-btn">切到调试模式无模型演练</button>
+          </div>
+        </div>
+
+        <form id="composer" class="composer">
+          <textarea id="player-input" rows="2" maxlength="4000" placeholder="输入你想说的话或采取的行动（Enter 发送）…"></textarea>
+          <button id="btn-send" type="submit" class="primary">发送</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 右栏：调试模式专属透视面板（玩家模式下完全隐藏） -->
+    <aside class="inspector-dock" id="inspector-dock" aria-label="调试透视面板">
+      <div class="dock-tabs" id="dock-tabs" role="tablist">
+        <button type="button" data-dtab="trace" class="active">⚡ 本轮管线</button>
+        <button type="button" data-dtab="memory">🧠 记忆槽透视</button>
+        <button type="button" data-dtab="timeline">⏪ 时光回退 (<span id="tl-rev-count">r0</span>)</button>
+      </div>
+      <div id="dock-body" class="dock-body"></div>
+    </aside>
+  </main>
+
+  <div id="s-notice" role="status" aria-live="polite">就绪</div>
+
+  <script type="module" src="/stage.js"></script>
+</body>
+</html>

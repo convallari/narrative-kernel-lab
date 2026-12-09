@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Contrast · 相信 vs 验证</title>
+  <link rel="stylesheet" href="/contrast.css">
+  <link rel="stylesheet" href="/nav.css">
+</head>
+<body>
+  <header class="c-header">
+    <div class="brand">
+      <strong>Narrative Kernel</strong>
+      <span>事务式世界演化 · 结构化记忆内核</span>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+  </header>
+
+  <div id="notice" role="status" aria-live="polite">正在连接本地实验服务…</div>
+
+  <main class="contrast-layout">
+    <div class="input-banner">
+      <span class="ib-label">同一句玩家输入</span>
+      <p id="player-input-text"></p>
+    </div>
+
+    <div class="split">
+      <section class="pane naive-pane">
+        <div class="pane-head">
+          <span class="pane-tag">无内核 · 直接采信模型</span>
+          <h2>它选择相信</h2>
+        </div>
+        <div id="naive-body" class="pane-body"></div>
+      </section>
+
+      <section class="pane kernel-pane">
+        <div class="pane-head">
+          <span class="pane-tag">确定性内核 · 裁决</span>
+          <h2>它选择验证</h2>
+        </div>
+        <div id="kernel-body" class="pane-body"></div>
+      </section>
+    </div>
+
+    <section class="replay-card">
+      <div class="replay-head">
+        <h2>确定性回放</h2>
+        <span>同一组流程独立执行两遍，世界状态 SHA-256 完全一致</span>
+      </div>
+      <div id="replay-body"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/shared-nav.js"></script>
+  <script type="module" src="/contrast.js"></script>
+</body>
+</html>

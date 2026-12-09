@@ -23,13 +23,19 @@ export function projectActorContext(
   }
 
   const memoryIds = new Set(actor.memoryEventIds);
+  const visibleFacts = Object.fromEntries(
+    Object.entries(state.facts).filter(([key]) => {
+      const visibility = state.factVisibility[key] ?? "public";
+      return visibility === "public" || visibility.includes(actorId);
+    }),
+  );
   return {
     revision: state.revision,
     actor,
     visibleEvents: state.eventLog.filter(
       (event) => actorCanObserve(event, actorId) || memoryIds.has(event.eventId),
     ),
-    publicFacts: state.facts,
+    publicFacts: visibleFacts,
     presentActorIds: state.activeScene?.presentActorIds ?? [],
     allowedActions:
       state.activeScene?.allowedActions.filter(
