@@ -1839,35 +1839,99 @@ function openAddNodeModal(pos = null) {
 
 /* ---------------- 模式 2：时光分叉 A/B 平行对照实验台 ---------------- */
 
+let samples = {};
+let sampleActors = [];
+let abRequest = 0;
+let initialComparison = new URLSearchParams(location.search);
+let focusRevision = initialComparison.get('eventRevision');
+let regressionFocus = null;
+
+function renderAbActors(preferred) {
+  const rev = $('ab-rev-select').value;
+  const sample = Object.hasOwn(samples, rev);
+  const actors = rev==='__test__' ? regressionFocus.cast : sample ? sampleActors : spec.actors;
+  $('btn-ab-live').hidden=rev==='__test__';
+  const first = sample ? (['witness','later'].includes(rev) ? 'ying' : 'alu') : worldState.activeScene?.presentActorIds?.[0];
+  const selected = actors.some(a => a.id === preferred) ? preferred : first;
+  $('ab-actor-select').replaceChildren(...actors.map(a => new Option(a.name, a.id, false, a.id === selected)));
+}
+
 function renderAbControls() {
   if (!spec || !worldState) return;
-
   const revSel = $('ab-rev-select');
-  const sortedHist = [...historyItems].sort((a, b) => b.revision - a.revision);
-  revSel.innerHTML = sortedHist.map((h) => {
-    const desc = h.event ? h.event.summary.slice(0, 26) : '初始开局起点';
-    return `<option value="${h.revision}"${h.revision === worldState.revision ? ' selected' : ''}>r${h.revision} · ${esc(desc)}</option>`;
-  }).join('');
-
-  const archOptions = [
-    `<option value="__draft__">★ 当前画布架构：${esc(draftArch?.name ?? '编辑中')}</option>`,
-    ...savedSnapshots.map((s) => `<option value="${esc(s.snapshotId)}">📸 ${esc(s.label)}</option>`),
-  ].join('');
-
-  $('ab-arch-a').innerHTML = archOptions;
-  $('ab-arch-b').innerHTML = archOptions;
-  if (savedSnapshots[0]) $('ab-arch-b').value = savedSnapshots[0].snapshotId;
-
-  const present = worldState.activeScene?.presentActorIds ?? [];
-  $('ab-actor-select').innerHTML = spec.actors.map((a) => `
-    <option value="${esc(a.id)}"${present[0] === a.id ? ' selected' : ''}>${esc(a.name)}</option>
-  `).join('');
+  const old = revSel.value;
+  const preferred = initialComparison.get('actor') || $('ab-actor-select').value;
+  const hist = [...historyItems].sort((a, b) => b.revision - a.revision);
+  revSel.replaceChildren(
+    ...(regressionFocus?[new Option('回归测试 · '+regressionFocus.title,'__test__')]:[]),
+    ...hist.map(h => new Option('r' + h.revision + ' · ' + (h.event?.summary.slice(0,26) || '初始开局'), h.revision)),
+    ...Object.entries(samples).map(([k,v]) => new Option('独立示例 · ' + v, k)),
+  );
+  const requested = initialComparison.has('test') && regressionFocus ? '__test__' : initialComparison.get('sample') || initialComparison.get('revision') || old;
+  revSel.value = [...revSel.options].some(o => o.value === requested) ? requested : String(worldState.revision);
+  renderAbActors(preferred);
+  if (initialComparison.get('tab') === 'ab') {
+    $('ab-player-input').value = regressionFocus?.query || sessionStorage.getItem('nkl-check-input') || $('ab-player-input').value;
+    sessionStorage.removeItem('nkl-check-input');
+  }
+  initialComparison = new URLSearchParams();
+  const episode = draftArch.memoryModules.find(m => m.id === 'episodic_events');
+  for (const key of ['ab-arch-a','ab-arch-b']) {
+    const select = $(key);
+    const previous = select.value;
+    select.replaceChildren(
+      ...(regressionFocus?regressionFocus.plans.map((p,i)=>new Option('回归 · '+p.label,'test:'+i)):[]),
+      new Option('当前画布 · ' + draftArch.name, '__draft__'),
+      ...(episode ? [new Option('当前画布 · ' + (episode.enabled ? '关闭' : '开启') + '亲历事件', '__toggle__')] : []),
+      ...savedSnapshots.filter(s => !Object.values(factoryData.presets).some(p => JSON.stringify(p) === JSON.stringify(s.blueprint))).map(s => new Option('快照 · ' + s.label, s.snapshotId)),
+      ...Object.entries(factoryData.presets).map(([k, p]) => new Option('预设 · ' + p.name, 'preset:' + k)),
+    );
+    if ([...select.options].some(o => o.value === previous)) select.value = previous;
+    else if(regressionFocus) select.value=key==='ab-arch-b'?'test:1':'test:0';
+    else if (key === 'ab-arch-b') select.value = episode ? '__toggle__' : 'preset:minimal';
+  }
 }
 
 function resolveAbArchChoice(val) {
+  if(val.startsWith('test:'))return regressionFocus.plans[Number(val.slice(5))].arch;
   if (val === '__draft__') return draftArch;
-  const found = savedSnapshots.find((s) => s.snapshotId === val);
-  return found ? found.blueprint : draftArch;
+  if (val === '__toggle__') {
+    const copy = clone(draftArch);
+    const episode = copy.memoryModules.find(m => m.id === 'episodic_events');
+    episode.enabled = !episode.enabled;
+    copy.name = (episode.enabled ? '开启' : '关闭') + '亲历事件 · 其他设置同当前画布';
+    return copy;
+  }
+  if (val.startsWith('preset:')) return factoryData.presets[val.slice(7)];
+  return savedSnapshots.find(s => s.snapshotId === val)?.blueprint;
+}
+
+function compareInputs(rep) {
+  const a = rep.branchA.preview;
+  const b = rep.branchB.preview;
+  const diff = b.totalTokens - a.totalTokens;
+  const errors = [a,b].flatMap(p => [p.contextError, ...p.modules.map(m => m.error)]).filter(Boolean);
+  if (errors.length) return '预览有错误，请先检查架构。' + errors.join(' / ');
+  const same = a.systemPrompt === b.systemPrompt && JSON.stringify(a.userPayload) === JSON.stringify(b.userPayload);
+  const lines = [same ? '两边的预览输入相同。' : '两边的预览输入不同。'];
+  const episode = p => p.assembledWorld.memory?.episodic_events ?? [];
+  const left = episode(a);
+  const right = episode(b);
+  if (Array.isArray(left) && Array.isArray(right)) {
+    if (focusRevision !== null) {
+      const match = group => group.some(e => e?.revision === Number(focusRevision)) ? '带入' : '未带入';
+      lines.unshift('所查事件 r' + Number(focusRevision) + '，A ' + match(left) + '，B ' + match(right) + '。');
+    }
+    const only = (one, other) => one.filter(e => typeof e?.summary === 'string' &&
+      !other.some(o => o?.revision === e.revision && o?.summary === e.summary));
+    for (const [label, group] of [['仅 A', only(left,right)], ['仅 B', only(right,left)]]) {
+      if (group.length) lines.push(label + ' 带入 ' + group.length + ' 条独有事件，如「' + group[0].summary.slice(0,80).replace(/[。！？]$/, '') + '」。');
+    }
+    if (!left.length && !right.length) lines.push('双方都没有带入亲历事件，可切换到「独立示例」或更换角色。');
+  }
+  lines.push(diff === 0 ? '估算输入长度相同。' : 'B 比 A 约' + (diff > 0 ? '多 ' : '少 ') + Math.abs(diff) + ' tokens。');
+  lines.push(rep.dryRunOnly ? '仅预览输入，未调用模型。' : '本次调用不写入对局，单次回答不能证明方案优劣。');
+  return lines.join(' ');
 }
 
 function renderAbBranchColumn(tag, branch) {
@@ -1912,7 +1976,7 @@ function renderAbBranchColumn(tag, branch) {
             : '<div style="font-size:11.5px;color:var(--muted)">无结构化状态跳变</div>'}
         </div>
       ` : `
-        <div style="font-size:11.5px;color:var(--muted)">静态 Context 筛选对照已完成；配置模型 Key 后点击「⚡ 平行调用 AI 实测回应对比」可同屏对比两套架构的台词与状态演化。</div>
+        <div style="font-size:11.5px;color:var(--muted)">可展开下方数据，核对组装后的世界信息。</div>
       `}
 
       <details>
@@ -1925,21 +1989,30 @@ function renderAbBranchColumn(tag, branch) {
 
 async function executeAbFork(dryRunOnly) {
   if (!dryRunOnly && !hasKey) {
-    showToast('请先点击顶栏「配置模型 Key」后再执行 AI 平行实测（静态 Context 对比无需 Key）', true);
+    showToast('请在模型设置中配置密钥后再比较回答', true);
     openSettingsModal();
     return;
   }
+  const seq = ++abRequest;
+  $('ab-summary').textContent = '';
   const box = $('ab-results');
   box.innerHTML = `<div style="color:var(--muted)">正在冻结历史快照上平行推演两套架构…</div>`;
   try {
-    const revision = Number($('ab-rev-select').value || 0);
+    const source = $('ab-rev-select').value;
     const actorId = $('ab-actor-select').value;
     const playerInput = $('ab-player-input').value.trim();
     const archA = resolveAbArchChoice($('ab-arch-a').value);
     const archB = resolveAbArchChoice($('ab-arch-b').value);
 
+    if (!playerInput) throw new Error('请填写要比较的玩家提问');
+    const signature = arch => JSON.stringify([arch.memoryModules, arch.pipelineNodes, arch.edges]);
+    if (signature(archA) === signature(archB)) {
+      box.textContent = '';
+      $('ab-summary').textContent = '两边的架构配置相同，请更换其中一项后再比较。';
+      return;
+    }
     const rep = await labApi('/api/arch/ab-fork', {
-      revision,
+      ...(source==='__test__' ? {regressionId:regressionFocus.id} : Object.hasOwn(samples, source) ? { sample: source } : { revision: Number(source) }),
       actorId,
       playerInput,
       archA,
@@ -1947,11 +2020,14 @@ async function executeAbFork(dryRunOnly) {
       dryRunOnly,
     });
 
+    if (seq !== abRequest) return;
+    $('ab-summary').textContent = compareInputs(rep);
     box.innerHTML =
       renderAbBranchColumn('方案 A', rep.branchA) +
       renderAbBranchColumn('方案 B', rep.branchB);
   } catch (err) {
-    box.innerHTML = `<div class="err-banner">分叉对比失败：${esc(err.message)}</div>`;
+    if (seq !== abRequest) return;
+    box.innerHTML = `<div class="err-banner">对比失败：${esc(err.message)}</div>`;
   }
 }
 
@@ -1959,6 +2035,8 @@ async function executeAbFork(dryRunOnly) {
 
 function switchMode(next) {
   studioMode = next;
+  document.querySelector('.studio-toolbar').dataset.mode = next;
+  abRequest++;
   hideContextMenu();
   $('tab-ide').classList.toggle('active', next === 'ide');
   $('tab-ab').classList.toggle('active', next === 'ab');
@@ -2006,7 +2084,19 @@ async function refreshAllServerState(keepDraft = false) {
     unsavedChanges = false;
   }
   factoryData = archWrap.factory;
+  samples = archWrap.samples;
+  sampleActors = archWrap.sampleActors;
   savedSnapshots = archWrap.snapshots ?? [];
+  if (firstBoot && initialComparison.has('design')) {
+    const design = savedSnapshots.find(s => s.snapshotId === initialComparison.get('design'));
+    if (!design) showToast('找不到该快照，已打开当前架构。', true);
+    else {
+      draftArch = clone(design.blueprint);
+      unsavedChanges = true;
+      $('ed-unsaved-tip').hidden = false;
+      showToast('已载入「'+design.label+'」草稿。保存架构后才会用于试玩。');
+    }
+  }
   worldState = st;
   spec = sp;
   historyItems = histWrap.history ?? [];
@@ -2019,6 +2109,7 @@ async function refreshAllServerState(keepDraft = false) {
     await runLiveDryRun();
   } else if (studioMode === 'ab') {
     renderAbControls();
+    executeAbFork(true);
   }
 }
 
@@ -2038,6 +2129,7 @@ function bindEvents() {
     try {
       const res = await labApi('/api/arch/snapshots', { op: 'save', label: label.trim(), arch: draftArch });
       savedSnapshots = res.snapshots;
+      if (studioMode === 'ab') renderAbControls();
       showToast(`已保存架构快照「${label.trim()}」`);
     } catch (e) {
       showToast(e.message, true);
@@ -2093,9 +2185,10 @@ function bindEvents() {
   });
 
   $('btn-load-demo-world').addEventListener('click', async () => {
+    if (!confirm('载入演示将替换当前对局和回退历史。继续载入？')) return;
     await labApi('/api/kernel/load-demo', {});
     await refreshAllServerState(true);
-    showToast('已载入多轮调查进度（含私密对话与公开证词）！');
+    showToast('已载入多轮调查进度，可前往记忆检查查看当前对局。');
   });
 
   // Canvas HUD buttons
@@ -2182,7 +2275,12 @@ function bindEvents() {
   // A/B Arena events
   $('btn-ab-dry').addEventListener('click', () => executeAbFork(true));
   $('btn-ab-live').addEventListener('click', () => executeAbFork(false));
-  $('ab-rev-select').addEventListener('change', () => executeAbFork(true));
+  $('ab-rev-select').addEventListener('change', () => { focusRevision = null; renderAbActors(); executeAbFork(true); });
+  $('ab-player-input').addEventListener('input', () => {
+    abRequest++;
+    $('ab-summary').textContent = '问题已修改，请重新比较。';
+    $('ab-results').textContent = '';
+  });
   $('ab-arch-a').addEventListener('change', () => executeAbFork(true));
   $('ab-arch-b').addEventListener('change', () => executeAbFork(true));
   $('ab-actor-select').addEventListener('change', () => executeAbFork(true));
@@ -2260,6 +2358,17 @@ function bindEvents() {
 }
 
 async function boot() {
+  if(initialComparison.has('test')){
+    try {
+      regressionFocus=await labApi('/api/regression/focus',{id:initialComparison.get('test'),a:initialComparison.get('a'),b:initialComparison.get('b')});
+      const back=$('return-to-tests');
+      back.href='/regression?'+new URLSearchParams({focus:regressionFocus.id,suite:initialComparison.get('suite'),a:initialComparison.get('a'),b:initialComparison.get('b'),filter:initialComparison.get('filter')||'0',actor:initialComparison.get('actor')||''});
+      back.textContent='返回回归报告';
+    } catch(error) {
+      window.alert('未能载入回归测试。'+error.message);
+      initialComparison=new URLSearchParams();
+    }
+  }
   bindEvents();
   const init = await subscribeLabSync(async (ev) => {
     if (ev.type === 'settings_updated') {
@@ -2276,6 +2385,11 @@ async function boot() {
   });
   hasKey = !!init.settings?.hasKey;
   await refreshAllServerState(false);
+  const focus = new URLSearchParams(location.search).get('node');
+  if (focus && draftArch && [...draftArch.memoryModules,...draftArch.pipelineNodes].some(n=>n.id===focus)) {
+    selectNode(focus);
+  }
+  if (initialComparison.get('tab') === 'ab') switchMode('ab');
 }
 
 boot();

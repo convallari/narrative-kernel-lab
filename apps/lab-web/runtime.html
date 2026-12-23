@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Narrative Kernel · AI 游戏运行时</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/nav.css"><link rel="stylesheet" href="/runtime.css">
+</head>
+<body>
+<header class="k-header">
+  <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none"><path d="m16 2 13 7.5v13L16 30 3 22.5v-13zM3 9l13 8 13-8M16 17v13M10 13l12-7M10 13v9"/></svg><strong>Narrative Kernel</strong></div>
+  <nav class="app-nav" aria-label="工作区导航"></nav><div class="header-actions"></div>
+</header>
+<main>
+  <section class="toolbar">
+    <div class="identity"><div class="signal"></div><h1 id="project">加载本地世界…</h1><span class="rev" id="revision"></span></div>
+    <div class="controls">
+      <a href="/stage" class="play-link">玩家视角 ↗</a>
+      <button id="step" title="运行世界时钟与剧情触发器">推进一刻</button>
+      <button id="fork" class="accent"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="5" cy="5" r="2.2"/><circle cx="15" cy="5" r="2.2"/><circle cx="5" cy="15" r="2.2"/><path d="M5 7v6M15 7c0 5-8 2-10 6"/></svg>分支试演</button>
+    </div>
+  </section>
+  <div class="grid">
+    <section class="viewport" aria-label="对局">
+      <div id="scene">
+        <img id="backdrop" alt=""><div id="characters"></div>
+        <div class="location"><b id="place"></b><span id="clock"></span></div>
+        <button id="expand" aria-label="切换专注模式" title="切换专注模式"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6M15 3h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+        <div class="subtitles" aria-live="polite"><strong id="who"></strong><span id="line"></span><button type="button" id="next-beat" hidden aria-label="本轮下一条消息"></button></div>
+      </div>
+      <div class="play">
+        <div id="places" aria-label="移动到场景"></div>
+        <div class="choice-row"><select id="mode" aria-label="行动来源"><option value="local">本地预设</option><option value="ai">AI 自由输入</option></select><select id="scope" aria-label="对话受众"></select><div id="choices"></div></div>
+        <form id="command"><input id="input" aria-label="玩家输入" autocomplete="off" maxlength="4000" placeholder="选择预设行动，或输入对话"><button class="accent" id="send">执行 ↵</button></form>
+        <div id="status" role="status">正在连接游戏内核…</div>
+      </div>
+    </section>
+    <aside class="inspector" aria-label="开发者视角">
+      <nav id="drawer-tabs" aria-label="运行检查"><button data-tab="world">世界</button><button data-tab="trace">裁决</button><button data-tab="actor">角色</button><button data-tab="node">节点</button><button data-tab="history">时间线</button></nav>
+      <div id="drawer"></div>
+      <a class="arch" id="arch" href="/kernel-lab" title="打开当前架构"><span>架构</span><b id="arch-name"></b><span>↗</span></a>
+    </aside>
+  </div>
+  <section id="graph"><div class="graph-title"><h2>运行架构</h2><span id="graph-status"></span><a id="edit-graph" href="/kernel-lab">编辑画布 ↗</a></div><div id="rail"><div id="network"></div></div></section>
+</main>
+<dialog id="modal" aria-labelledby="modal-title"><div class="modal-top"><div><h2 id="modal-title">分支试演</h2><p id="modal-desc"></p></div><button id="close" aria-label="关闭">✕</button></div>
+  <div class="modal-body">
+    <div class="modal-bar"><select id="example" aria-label="选择一组提案"></select><button id="run-pair" class="accent">试演两条分支</button></div>
+    <p id="description"></p><div class="branches" id="branches"></div>
+    <p id="branch-status" role="status"></p>
+  </div>
+</dialog>
+<script type="module" src="/runtime.js"></script>
+</body></html>

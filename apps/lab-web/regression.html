@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>记忆回归测试 · Kernel Lab</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/check.css">
+  <link rel="stylesheet" href="/regression.css">
+</head>
+<body>
+  <header class="k-header">
+    <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="var(--gold-bright)" stroke-width="1.7" fill="none"><path d="m2 9 12-6 12 6-12 6zM2 14l12 6 12-6M2 19l12 6 12-6"/></svg><strong>Kernel Lab</strong></div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions"></div>
+  </header>
+  <main id="regression">
+    <div class="intro"><div><h1>记忆回归测试</h1>
+      <p id="lead">用相同的对话和预期，检查两套规则分别改变了谁的输入。</p></div>
+      <a class="online" href="/?current&scan">从试玩记录添加测试 ↗</a>
+    </div>
+    <form id="plans">
+      <label>测试集<select id="suite">
+        <option value="all">示例合集 · 16 条</option>
+        <option value="floating-lantern">浮灯驿 · 12 条</option>
+        <option value="curtain-call">演出后台 · 4 条</option>
+      </select></label>
+      <label>原方案 A<select id="base"></select></label>
+      <label>新方案 B<select id="candidate"></select></label>
+      <button type="submit" id="run" disabled>运行对比</button>
+    </form>
+    <div id="run-note" role="status"></div>
+    <section id="start-options" hidden><h2>选择一组测试</h2><p>在记忆设计台保存版本，就能在这里复测自己的对话。</p><a href="/designer">设计自己的测试</a><button id="sample-run">试用 16 条内置测试</button></section>
+    <section id="findings" hidden>
+      <div id="conclusion"><div><h2 id="headline"></h2><p id="hint"></p></div>
+        <button id="retry">换成按场合筛选再测 →</button></div>
+      <div id="breakdown" role="group" aria-label="按结果筛选"></div>
+      <div class="report-grid">
+        <section class="tray">
+          <div class="toolbar"><h2 id="case-count"></h2><button id="export">导出匿名报告 ↓</button></div>
+          <div id="cases"></div>
+        </section>
+        <section id="evidence" tabindex="-1">
+          <div class="eyebrow" id="scene"></div>
+          <h2 id="title"></h2>
+          <div class="dialogue"><p id="player"></p><p id="reply-line"></p></div>
+          <p id="context"></p>
+          <details id="timeline"><summary>之后发生了什么</summary><ol id="steps"></ol></details>
+          <p id="question"></p>
+          <div id="comparison"></div>
+          <div id="cause"></div>
+          <details id="trace"><summary id="trace-label"></summary><div id="entries"></div></details>
+          <div class="bottom-links online"><a href="/kernel-lab?tab=ab" id="open-arch">去架构实验调整方案 ↗</a><a href="/?current">检查当前对局 ↗</a></div>
+        </section>
+      </div>
+    </section>
+    <p id="limits">离线规则测试 · 重放对话的记忆写入，用同一进度和追问检查两个方案的亲历事件。原记录不变，不生成模型回答。</p>
+    <details class="method"><summary>如何看这份报告？</summary>
+      <p>每条用例独立指定角色应该收到、可省略或禁止收到的内容。先核对原记录和重放时的个人记忆，再检查当前提问实际带入的对话。没有原话、快照不足或模块无法解析时标记待核查。</p>
+      <p>共用记录和只给答话人是两种用于暴露问题的实验规则。三个预设共用同一套近期记忆窗口和关键词检索。测试结果只适用于选中的测试与规则，不能推断 AI 的实际回答。</p>
+      <p>每条用例只算一次。原来通过、现在失败叫新增问题，反过来叫已修复。两次都失败时，即使涉及不同角色也算持续失败。任一侧无法判断时列为待核查。</p>
+    </details>
+  </main>
+  <script type="module" src="/regression.js"></script>
+</body>
+</html>

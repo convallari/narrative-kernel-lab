@@ -129,6 +129,7 @@ export interface ArchitectureBlueprint {
 
 export interface SavedArchitectureSnapshot {
   readonly snapshotId: string;
+  readonly probes?: readonly unknown[];
   readonly label: string;
   readonly savedAt: string;
   readonly blueprint: ArchitectureBlueprint;
@@ -180,7 +181,7 @@ export function factoryMemoryModules(): SelfHostedMemoryModule[] {
         id: ev.eventId,
         label: \`[r\${ev.revision}] \${ev.summary}\`,
         included: false,
-        reason: "认知隔离：角色当时不在场且非公开事件",
+        reason: "非公开事件，角色未参与、未见证，也没有该事件的记忆记录",
       });
       continue;
     }
@@ -578,7 +579,7 @@ export function factoryPipelineNodes(mode: "minimal" | "dramatic" | "reflective"
   "primaryActor": "<必须等于 user.selectedActor>",
   "kind": "dialogue",
   "summary": "<角色生动的台词与动作表现>",
-  "isPublic": true,
+  "isPublic": false,
   "audience": ["player"],
   "witnesses": [],
   "effects": []

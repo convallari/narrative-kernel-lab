@@ -108,6 +108,12 @@ export interface NarrativeEvent {
   readonly witnessIds: readonly ActorId[];
   readonly public: boolean;
   readonly summary: string;
+  /** 玩家原话和角色回应共享同一条事件及其可见范围。 */
+  readonly conversation?: {
+    readonly input: string;
+    readonly scope: "private" | "scene";
+    readonly presentActorIds: readonly ActorId[];
+  };
   /** 事件发生时的物理地点（可选，用于场外事件与空间轨迹透视）。 */
   readonly locationId?: string | undefined;
   /** 事件触发源标记（可选，用于在调试时间线区分常规对话 / Storylet / 场外自治 / 世界导演）。 */

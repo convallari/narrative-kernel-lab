@@ -1,0 +1,93 @@
+#regression {max-width:1216px;padding-top:clamp(18px,3vh,38px)}
+#regression .intro {margin-bottom:18px}
+#regression h1 {font-size:28px}
+#regression h2 {line-height:1.45}
+#plans {display:grid;grid-template-columns:1.12fr 1fr 1fr auto;align-items:end;gap:16px}
+#plans label {font-size:13px;color:var(--text-2)}
+#plans select {display:block;width:100%;height:42px;margin-top:4px;color:var(--text-1);background:var(--panel)}
+#run,#retry {background:#f5cd80;border:none;color:#2e200e;font-weight:700;height:42px;padding-inline:23px;font-size:14px}
+#run:hover,#retry:hover {background:#ffdf9f}
+#run-note {font-size:13px;min-height:34px;padding-block:6px;color:var(--text-2)}
+#conclusion,.toolbar,.bottom-links {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#conclusion {padding:17px 22px;background:var(--panel);border:1px solid var(--line-strong);border-left:4px solid var(--teal);border-radius:12px}
+#conclusion.warning {border-left-color:var(--gold);background:linear-gradient(100deg,var(--gold-soft),transparent),var(--panel)}
+#conclusion.safe {background:linear-gradient(100deg,var(--teal-soft),transparent),var(--panel)}
+#headline {font-size:21px}
+#hint {margin-top:3px}
+#breakdown {display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}
+#breakdown button {border-color:transparent;background:transparent;font-weight:600;padding:6px 13px}
+#breakdown button[aria-pressed=true],#breakdown button:hover:enabled {background:var(--panel-2);border-color:var(--line-strong)}
+#breakdown :disabled {opacity:.48;cursor:default}
+.type1,.bad {color:var(--fail-text)}
+.type2,.good {color:var(--teal-text)}
+.type3,.type5,.warn,.eyebrow {color:var(--gold-bright)}
+.type4 {color:var(--text-2)}
+.report-grid {display:grid;grid-template-columns:minmax(305px,35%) minmax(0,1fr);align-items:start;gap:16px}
+.tray,#evidence {background:var(--panel);border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.toolbar {padding:11px 17px;border-bottom:1px solid var(--line)}
+#export {font-size:12px;padding:5px 9px}
+#cases {max-height:clamp(380px,54vh,650px);overflow:auto;scrollbar-color:var(--line-strong) transparent}
+#cases button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;width:100%;white-space:normal;text-align:left;padding:12px 17px}
+#cases button[aria-current=true] {background:var(--gold-soft);box-shadow:inset 3px 0 var(--gold)}
+#cases button:hover {background:var(--panel-2)}
+#cases b {grid-column:1/-1;font-size:14px;overflow-wrap:anywhere}
+#cases small,.tag,.eyebrow {font-size:12px}
+#cases small {color:var(--text-2)}
+#evidence {padding:20px 24px;scroll-margin-top:15px;overflow-wrap:anywhere}
+#title {font-size:20px;margin:5px 0 12px}
+.dialogue {background:var(--panel-2);border-radius:9px;padding:12px 16px;margin-bottom:12px}
+#player {color:var(--text-1);margin-bottom:4px}
+#context,#timeline,#question,.method,#limits,.bottom-links {font-size:13px}
+#question {margin:4px 0 10px}
+#comparison>* {display:grid;grid-template-columns:1fr 1fr 1fr 1fr;align-items:center;gap:4px;text-align:center;width:100%;padding:7px 8px;background:transparent;border:1px solid transparent;border-top-color:var(--line);white-space:normal}
+#comparison>div {font-size:12px;color:var(--text-2)}
+#comparison>* :first-child {text-align:left}
+#comparison button[aria-pressed=true] {background:var(--gold-soft);border-color:var(--gold-deep)}
+#comparison button:hover {background:var(--panel-2)}
+#cause {margin-top:13px;color:var(--text-1);font-weight:600}
+#regression summary {font-size:13px;min-height:0;color:var(--gold-bright);padding:6px 0}
+#entries {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:13px}
+#entries pre {padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.bottom-links {border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#limits {margin-top:16px}
+.method p {margin-bottom:7px}
+.offline .online {display:none}
+.offline .k-header {grid-template-columns:1fr auto}
+.offline .header-actions {font-size:13px;color:var(--text-2)}
+@media(max-width:830px){
+ #plans {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #plans label:first-child,#run {grid-column:1/-1}
+ .report-grid {grid-template-columns:minmax(0,1fr)}
+ #cases {max-height:225px}
+ #breakdown {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+ #breakdown button {padding:6px 2px;font-size:12px}
+ #regression {padding:18px 12px}
+ #regression h1 {font-size:24px}
+ #evidence,#conclusion {padding:15px}
+ #plans select {padding-inline:6px}
+ #comparison>* {font-size:12px;padding-inline:3px}
+ #entries {grid-template-columns:minmax(0,1fr)}
+ #regression .intro {gap:5px}
+ #title,#headline {font-size:18px}
+ #regression .intro a,#hint {font-size:13px}
+}
+
+html[data-theme=light] #run,html[data-theme=light] #retry {background:var(--primary-bg);color:white}
+#regression .intro{margin-bottom:10px}
+#regression .intro p{margin-top:3px}
+#regression #conclusion{padding-block:12px}
+#regression #breakdown{margin-block:11px}
+@media(min-width:831px){
+ #regression{padding-top:18px}
+ #regression .intro{align-items:center}
+ #regression #evidence{padding:14px 20px}
+ #regression #title{margin:4px 0 8px}
+ #regression .dialogue{padding:7px 12px}
+ #regression #comparison>*{padding-block:6px}
+}
+
+
+#start-options{padding:44px 22px;margin:16px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;text-align:center}
+#start-options h2{font-size:22px}
+#start-options a,#start-options button{display:inline-block;padding:9px 15px;margin:6px 4px;border:1px solid var(--line-strong);border-radius:8px}
+#start-options a{background:#096953;color:white;text-decoration:none}

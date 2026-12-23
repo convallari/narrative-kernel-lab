@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { atomicJson, dataRoot, projectRoot, readJson, safeId } from "./store.ts";
+import { bailian, loadBailianKey } from "./bailian.ts";
 import type { ModelSettings } from "./types.ts";
 import { createWorldState, syncScenesAfterActorMoves } from "../core/state.ts";
 import { movePlayerToScene } from "../core/scene-transition.ts";
@@ -44,6 +45,11 @@ import {
 import type { ExtraApply, ExtraValidate } from "../core/engine.ts";
 import type { ActorState, PerceptionPolicy, WorldState } from "../core/types.ts";
 import { floatingLanternSpec } from "../kernel/floating-lantern-spec.ts";
+import { checkMemory, checkSamples, sampleWorld, scanDialogue } from "../kernel/memory-check.ts";
+import { buildHearingDemo } from "../kernel/hearing-demo.ts";
+import { matchesRehearsalBase, rehearse, rehearsalOptions } from "./rehearsal.ts";
+import { makeProbe, testDesign, type Probe } from "../experiments/memory-design.ts";
+import { options as regressionOptions, runChecks, saveCheck, regressionCase, regressionFocus } from "./regression.ts";
 import { playKernelTurn } from "../kernel/play-turn.ts";
 import { runGraphTurn, type GraphRunTrace } from "../kernel/graph-runner.ts";
 import {
@@ -124,7 +130,7 @@ function checkToken(candidate: string | null | undefined, session: string): bool
   return timingSafeEqual(Buffer.from(candidate), Buffer.from(session));
 }
 
-export async function createLabServer() {
+export async function createLabServer({ persistSession = false } = {}) {
   const settingsFile = path.join(dataRoot, "settings.json");
   const configFile = path.join(dataRoot, "kernel-config.json");
   const blueprintFile = path.join(dataRoot, "studio-blueprint.json");
@@ -146,8 +152,17 @@ export async function createLabServer() {
   } catch {
     /* first launch */
   }
-  settings.apiKey = process.env.NARRATIVE_MODEL_KEY ?? "";
-  if (!settings.apiKey) {
+  const bailianFile = path.join(dataRoot, "bailian-key.dpapi");
+  let lockedBailian = true;
+  try {
+    settings.apiKey = await loadBailianKey(bailianFile);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") lockedBailian = false;
+    else console.warn("无法读取本机百炼密钥，已停止模型调用。");
+  }
+  if (lockedBailian) Object.assign(settings, bailian);
+  else settings.apiKey = process.env.NARRATIVE_MODEL_KEY ?? "";
+  if (!lockedBailian && !settings.apiKey) {
     try {
       const source = await readJson<{ path: string }>(path.join(dataRoot, "provider-source.json"));
       const provider = await readJson<{ baseUrl: string; model: string; apiKey: string }>(source.path);
@@ -245,6 +260,7 @@ export async function createLabServer() {
   };
 
   const session = randomBytes(24).toString("hex");
+  let hearingDemo: ReturnType<typeof buildHearingDemo> | undefined;
   let currentSpec: ScenarioSpec = floatingLanternSpec;
   let kernelState: WorldState = createWorldState(buildWorldFromSpec(currentSpec));
   let lastTurn: LastTurnSummary | null = null;
@@ -261,9 +277,30 @@ export async function createLabServer() {
   };
   resetSnapshots(kernelState);
 
+  // Only interactive launchers opt in. Do not store model settings or request traces.
+  const resumeFile = path.join(dataRoot, "session-v1.json");
+  if (persistSession) try {
+    const saved = await readJson<{ spec: ScenarioSpec; states: WorldState[] }>(resumeFile);
+    validateScenarioSpec(saved.spec);
+    if (!saved.states.length || saved.states.some(s => !Number.isInteger(s.revision) || !Array.isArray(s.eventLog))) {
+      throw new Error("无效的对局快照");
+    }
+    currentSpec = saved.spec;
+    snapshots.clear();
+    saved.states.forEach(recordState);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  let savedState = kernelState;
+
   // 跨页面实时同步 SSE 订阅池
   const sseClients = new Set<http.ServerResponse>();
   const broadcast = (type: string, extra: Record<string, unknown> = {}) => {
+    if (persistSession && savedState !== kernelState) {
+      savedState = kernelState;
+      void atomicJson(resumeFile, { spec: currentSpec, states: [...snapshots.values()] })
+        .catch(() => console.warn("本次进度未能保存，请检查本地存储空间。"));
+    }
     const payload = JSON.stringify({
       type,
       revision: kernelState.revision,
@@ -405,7 +442,21 @@ export async function createLabServer() {
           return;
         }
         const assets: Record<string, [string, string]> = {
-          "/": ["kernel-lab.html", "text/html"],
+          "/": [["current","memory","guide","examples"].some(key=>url.searchParams.has(key))?"check.html":"runtime.html", "text/html"],
+          "/runtime": ["runtime.html", "text/html"],
+          "/runtime.js": ["runtime.js","text/javascript"],
+          "/runtime.css": ["runtime.css","text/css"],
+          "/local-turn.js": ["local-turn.js","text/javascript"],
+          "/lantern-actions.js": ["lantern-actions.js","text/javascript"],
+          "/designer": ["designer.html","text/html"],
+          "/designer.js": ["designer.js", "text/javascript"],
+          "/designer.css": ["designer.css", "text/css"],
+          "/regression": ["regression.html", "text/html"],
+          "/regression.css": ["regression.css", "text/css"],
+          "/regression.js": ["regression.js", "text/javascript"],
+          "/check.js": ["check.js", "text/javascript"],
+          "/check.css": ["check.css", "text/css"],
+          "/theme.js": ["theme.js", "text/javascript"],
           "/world": ["world.html", "text/html"],
           "/world.html": ["world.html", "text/html"],
           "/world.js": ["world.js", "text/javascript"],
@@ -486,6 +537,7 @@ export async function createLabServer() {
             endpoint: settings.endpoint,
             model: settings.model,
             hasKey: !!settings.apiKey,
+            lockedBailian,
           },
         });
         return;
@@ -535,10 +587,25 @@ export async function createLabServer() {
       const route = url.pathname;
       if (req.method === "GET") {
         if (route === "/api/kernel/state") return send(kernelState);
+        if (route === "/api/kernel/rehearsal") return send(rehearsalOptions(kernelState, currentSpec, currentArch));
+        if (route === "/api/arch/hearing-demo") return send(hearingDemo ??= buildHearingDemo());
+        if (route === "/api/regression/options") return send(await regressionOptions(currentArch, archSnapshots));
+        if (route === "/api/arch/memory-check") {
+          const sample = url.searchParams.get("sample");
+          const report = checkMemory(
+            sample ? sampleWorld(sample) : kernelState,
+            sample ? floatingLanternSpec : currentSpec,
+            currentArch, sample ? "event.check" : url.searchParams.get("event"),
+            url.searchParams.get("query")?.trim() || "你还记得那天的事吗？",
+          );
+          return send({ ...report, sample, samples: checkSamples, specId: currentSpec.id });
+        }
         if (route === "/api/kernel/last-turn") return send({ lastTurn });
         if (route === "/api/arch") {
           return send({
             arch: currentArch,
+            samples: checkSamples,
+            sampleActors: floatingLanternSpec.actors.map(({ id, name }) => ({ id, name })),
             factory: {
               modules: factoryMemoryModules(),
               presets: {
@@ -685,6 +752,19 @@ export async function createLabServer() {
 
       if (req.method === "POST") {
         const input = await body(req);
+        if (route === "/api/kernel/rehearsal") {
+          if (!Number.isInteger(input.revision) || typeof input.specId !== "string" || !("a" in input && "b" in input)) {
+            return send({ error: "请指定起始存档 revision、specId 和两份动作草案 a、b。" }, 400);
+          }
+          if (!matchesRehearsalBase(kernelState, currentSpec, currentArch, input.revision, input.specId, input.baseId)) {
+            return send({ error: "存档或架构已变化，请重新载入当前对局后试演。" }, 409);
+          }
+          return send(rehearse(kernelState, currentSpec, currentArch, input.a, input.b));
+        }
+        if (route === "/api/design/test") return send(testDesign(input.tests as Probe[],input.policy,input.name));
+        if (route === "/api/regression/save") return send(await saveCheck(input,kernelState,currentSpec,currentArch,snapshots));
+        if (route === "/api/regression/run") return send(await runChecks(input,currentArch,archSnapshots));
+        if (route === "/api/regression/focus") return send(await regressionFocus(input,currentArch,archSnapshots));
 
         if (route === "/api/arch") {
           if (!input.arch || typeof input.arch !== "object") throw new Error("缺少架构对象 arch");
@@ -717,7 +797,13 @@ export async function createLabServer() {
           const label = String(input.label ?? "").trim() || `${currentArch.name} (${new Date().toLocaleTimeString()})`;
           const bp = (input.arch && typeof input.arch === "object" ? input.arch : currentArch) as ArchitectureBlueprint;
           validateArchitectureBlueprint(bp);
+          const probes=input.probes as Probe[]|undefined;
+          if(probes!==undefined){
+            if(!Array.isArray(probes)||!probes.length||probes.length>12)throw new Error("测试集大小无效");
+            probes.forEach((p,i)=>makeProbe(p,i));
+          }
           const item: SavedArchitectureSnapshot = {
+            ...(probes?{probes}:{}),
             snapshotId: `snap-${Date.now().toString(36)}`,
             label,
             savedAt: new Date().toISOString(),
@@ -744,13 +830,26 @@ export async function createLabServer() {
           );
         }
 
+        if (route === "/api/arch/scan-dialogue") {
+          const query = typeof input.query === "string" ? input.query.trim().slice(0, 240) : "";
+          return send(scanDialogue(kernelState, currentSpec, currentArch, query || "你还记得那天的事吗？"));
+        }
         if (route === "/api/arch/simulate-open") {
+          if (!matchesRehearsalBase(kernelState, currentSpec, currentArch,
+            input.expectedRevision, input.expectedSpecId, input.expectedBaseId)) {
+            return send({ error: "存档或架构已变化，请重新试演后再提交。" }, 409);
+          }
           if (!input.draft || typeof input.draft !== "object") throw new Error("请提供动作提案 JSON");
           const targetArch = (input.arch && typeof input.arch === "object" ? input.arch : currentArch) as ArchitectureBlueprint;
           const phase = input.phase === "reflector" ? "reflector" : "actor_turn";
           const draft = input.draft as OpenTurnDraft;
           const stateBefore = kernelState;
-          const exec = executeOpenTurnDraft(stateBefore, targetArch, draft, phase);
+          const playerLine = typeof input.playerLine === "string" ? input.playerLine.trim() : "";
+          if (playerLine && input.privateTo && input.privateTo !== draft.primaryActor) {
+            throw new Error("私聊对象与回应角色不一致，请重新选择");
+          }
+          const exec = executeOpenTurnDraft(stateBefore, targetArch, draft, phase,
+            playerLine ? { conversation: { input: playerLine, scope: input.privateTo ? "private" : "scene" } } : undefined);
           const shouldCommit = input.commit !== false;
           if (shouldCommit && exec.turn.status === "accepted") {
             recordState(exec.turn.state);
@@ -758,7 +857,7 @@ export async function createLabServer() {
             lastTurn = {
               timestamp: new Date().toISOString(),
               mode: "arch",
-              playerInput: `【开放动作直测】${draft.summary}`,
+              playerInput: playerLine || `【开放动作直测】${draft.summary}`,
               status: "accepted",
               revisionBefore: stateBefore.revision,
               revisionAfter: kernelState.revision,
@@ -798,8 +897,11 @@ export async function createLabServer() {
         }
 
         if (route === "/api/arch/ab-fork") {
-          const rev = typeof input.revision === "number" && snapshots.has(input.revision) ? input.revision : kernelState.revision;
-          const frozenState = snapshots.get(rev) ?? kernelState;
+          const sample = typeof input.sample === "string" ? input.sample : "";
+          const rev = typeof input.revision === "number" ? input.revision : kernelState.revision;
+          const fixture = typeof input.regressionId === "string" ? await regressionCase(input.regressionId,archSnapshots) : null;
+          const frozenState = fixture ? fixture.state : sample ? sampleWorld(sample) : snapshots.get(rev);
+          if (!frozenState) throw new Error("所选进度已失效，请重新选择。");
           const playerInput = typeof input.playerInput === "string" && input.playerInput.trim()
             ? input.playerInput.trim()
             : "说说你昨晚在灯台附近看到了什么？";
@@ -807,9 +909,9 @@ export async function createLabServer() {
           const archB = (input.archB && typeof input.archB === "object"
             ? input.archB
             : (archSnapshots[0]?.blueprint ?? defaultArchitectureBlueprint("minimal"))) as ArchitectureBlueprint;
-          const dryRunOnly = input.dryRunOnly === true || !settings.apiKey;
+          const dryRunOnly = !!fixture || input.dryRunOnly === true || !settings.apiKey;
           const actorId = typeof input.actorId === "string" && input.actorId ? input.actorId : undefined;
-          const actorNames = Object.fromEntries(currentSpec.actors.map((a) => [a.id, a.name]));
+          const actorNames = Object.fromEntries((fixture?.spec ?? (sample ? floatingLanternSpec : currentSpec)).actors.map((a) => [a.id, a.name]));
           const report = await runParallelAbFork(
             { ...settings },
             frozenState,
@@ -874,6 +976,7 @@ export async function createLabServer() {
           const revBefore = kernelState.revision;
 
           if (input.mode === "arch") {
+            if (input.privateTo && typeof input.privateTo !== "string") throw new Error("无效的私聊对象");
             const actorNames = Object.fromEntries(currentSpec.actors.map((a) => [a.id, a.name]));
             const preferredActorId = typeof input.preferredActorId === "string" && input.preferredActorId
               ? input.preferredActorId
@@ -887,6 +990,7 @@ export async function createLabServer() {
                 signal: AbortSignal.timeout(120000),
                 actorNames,
                 storylets: currentSpec.storylets ?? [],
+                ...(typeof input.privateTo === "string" && input.privateTo ? { privateTo: input.privateTo } : {}),
                 ...(preferredActorId ? { preferredActorId } : {}),
               },
             );
@@ -1457,13 +1561,24 @@ export async function createLabServer() {
               throw new Error("请输入无凭证的完整 HTTP(S) 接口地址");
             }
           }
-          settings.endpoint = input.endpoint.trim();
-          settings.model = input.model.trim();
+          const endpoint = input.endpoint.trim();
+          const model = input.model.trim();
+          const newKey = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
+          if (lockedBailian && (endpoint !== bailian.endpoint || model !== bailian.model || (!input.clearKey && newKey))) {
+            throw new Error("正在使用本机加密保存的百炼密钥。请先清除密钥再更换配置。");
+          }
+          if (input.clearKey && lockedBailian) {
+            await fs.unlink(bailianFile);
+            lockedBailian = false;
+          }
+          if (endpoint !== settings.endpoint || model !== settings.model) settings.apiKey = "";
+          settings.endpoint = endpoint;
+          settings.model = model;
           if (input.clearKey) settings.apiKey = "";
-          else if (typeof input.apiKey === "string" && input.apiKey.trim()) settings.apiKey = input.apiKey.trim();
+          else if (newKey) settings.apiKey = newKey;
           await atomicJson(settingsFile, { endpoint: settings.endpoint, model: settings.model });
           broadcast("settings_updated");
-          return send({ endpoint: settings.endpoint, model: settings.model, hasKey: !!settings.apiKey });
+          return send({ endpoint: settings.endpoint, model: settings.model, hasKey: !!settings.apiKey, lockedBailian });
         }
       }
       send({ error: "接口不存在" }, 404);
@@ -1477,7 +1592,7 @@ export async function createLabServer() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.NARRATIVE_LAB_PORT ?? 4317);
-  const { server } = await createLabServer();
+  const { server } = await createLabServer({ persistSession: true });
   server.listen(port, "127.0.0.1", () =>
     console.log(`Narrative Kernel Lab: http://127.0.0.1:${port}\nData: ${dataRoot}`),
   );

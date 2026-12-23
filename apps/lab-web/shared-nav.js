@@ -5,9 +5,13 @@
 const THEME_STORAGE_KEY = 'nkl-theme';
 
 const WORKSPACES = [
-  { href: '/world', match: ['/world', '/world.html', '/build', '/build.html'], icon: '🗺️', label: '世界与角色' },
-  { href: '/kernel-lab', match: ['/', '/kernel-lab', '/kernel-lab.html', '/kernel'], icon: '🕸️', label: '记忆与运行时' },
-  { href: '/stage', match: ['/stage', '/stage.html', '/cinema', '/play'], icon: '🎭', label: '进入游戏' },
+  { href: '/', match: ['/', '/runtime'], label: '游戏运行时' },
+  { href: '/kernel-lab', match: ['/kernel-lab', '/kernel-lab.html', '/kernel'], label: '架构画布' },
+  { href: '/world', match: ['/world', '/world.html', '/build', '/build.html'], label: '世界编辑' },
+  { href: '/stage', match: ['/stage', '/stage.html', '/cinema', '/play'], label: '游戏舞台' },
+  { href: '/designer', match: ['/designer'], label: '记忆实验' },
+  { href: '/regression', match: ['/regression'], label: '回归测试' },
+  { href: '/?current', match: ['/?current','/?examples'], label: '记忆检查' },
 ];
 
 let cachedBoot = null;
@@ -36,8 +40,8 @@ function syncThemeButtonUI(theme = getCurrentTheme()) {
   if (!btn) return;
   const isLight = theme === 'light';
   btn.innerHTML = isLight
-    ? '<span aria-hidden="true">🌙</span><span>深色</span>'
-    : '<span aria-hidden="true">☀️</span><span>浅色</span>';
+    ? '<span aria-hidden="true">◐</span><span>深色</span>'
+    : '<span aria-hidden="true">☼</span><span>浅色</span>';
   btn.title = isLight ? '切换为深色主题' : '切换为浅色主题';
 }
 
@@ -53,11 +57,15 @@ window.addEventListener('storage', (ev) => {
 function mountNavLinks() {
   const nav = document.querySelector('.app-nav');
   if (!nav) return;
-  const path = location.pathname;
+  const params = new URLSearchParams(location.search);
+  const path = location.pathname !== '/' ? location.pathname : params.has('current') || params.has('memory')
+    ? '/?current' : params.has('examples') || params.has('guide') ? '/?examples' : '/';
   nav.innerHTML = WORKSPACES.map((item) => {
     const active = item.match.includes(path) ? ' active' : '';
-    return `<a class="app-nav-link${active}" href="${item.href}"><span aria-hidden="true">${item.icon}</span><span>${item.label}</span></a>`;
+    return `<a class="app-nav-link${active}" href="${item.href}"${active ? ' aria-current="page"' : ''}><span>${item.label}</span></a>`;
   }).join('');
+  const selected = nav.querySelector('.active');
+  if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = selected.offsetLeft - nav.offsetLeft - 20;
 }
 
 function mountHeaderStatus(boot) {
@@ -75,10 +83,11 @@ function mountHeaderStatus(boot) {
   bar.innerHTML = `
     <button type="button" class="gs-pill" id="gs-open-settings" title="配置 AI 模型接口与 API Key">
       <span class="gs-dot ${hasKey ? 'ok' : ''}" id="gs-key-dot"></span>
-      <span id="gs-model-label">${hasKey ? modelName : '模型 Key'}</span>
+      <span id="gs-model-label">模型设置</span>
     </button>
     <button type="button" class="gs-pill gs-theme-btn" id="gs-theme-toggle" aria-label="切换浅色或深色主题"></button>
   `;
+  bar.querySelector('#gs-model-label').textContent = hasKey ? modelName : '模型设置';
   bar.querySelector('#gs-open-settings')?.addEventListener('click', openSettingsModal);
   bar.querySelector('#gs-theme-toggle')?.addEventListener('click', toggleTheme);
   syncThemeButtonUI();
@@ -91,7 +100,7 @@ function updateHeaderStatus(info) {
     if (cachedBoot?.settings) cachedBoot.settings.hasKey = info.hasKey;
     const label = document.getElementById('gs-model-label');
     if (label && cachedBoot?.settings) {
-      label.textContent = info.hasKey ? (cachedBoot.settings.model || '模型已就绪') : '模型 Key';
+      label.textContent = info.hasKey ? (cachedBoot.settings.model || '模型已就绪') : '模型设置';
     }
   }
 }
@@ -106,7 +115,7 @@ function ensureSettingsModal() {
   backdrop.innerHTML = `
     <div class="gs-modal" role="dialog" aria-modal="true" aria-labelledby="gs-modal-title">
       <h3 id="gs-modal-title">AI 模型接口设置</h3>
-      <p class="gs-sub">支持任意 OpenAI 兼容接口（如 DeepSeek）。密钥仅驻留本机内存，不写入文件。</p>
+      <p class="gs-sub"></p>
       <div class="gs-field">
         <label for="gs-in-endpoint">接口地址 (Endpoint)</label>
         <input id="gs-in-endpoint" type="url" placeholder="https://api.deepseek.com/chat/completions">
@@ -140,12 +149,19 @@ function ensureSettingsModal() {
 export async function openSettingsModal() {
   const boot = await getBootstrap(true);
   const backdrop = ensureSettingsModal();
+  const locked = !!boot.settings?.lockedBailian;
+  backdrop.querySelector('.gs-sub').textContent = locked
+    ? '百炼密钥由 Windows 加密保存在本机，仅用于下方模型。免费额度和用完即停状态请在百炼控制台查看。清除密钥将删除本机加密副本。'
+    : '支持 OpenAI 兼容接口。此处输入的密钥仅在本次运行有效，更换接口或模型时请重新填写。';
+  for (const id of ['gs-in-endpoint', 'gs-in-model', 'gs-in-key', 'gs-save-settings']) {
+    document.getElementById(id).disabled = locked;
+  }
   document.getElementById('gs-in-endpoint').value = boot.settings?.endpoint ?? '';
   document.getElementById('gs-in-model').value = boot.settings?.model ?? '';
   document.getElementById('gs-in-key').value = '';
   const msg = document.getElementById('gs-settings-msg');
   msg.className = 'gs-msg';
-  msg.textContent = boot.settings?.hasKey ? '当前已配置有效密钥' : '当前未配置 API Key';
+  msg.textContent = boot.settings?.hasKey ? '已保存密钥，尚未验证可用性' : '当前未配置 API Key';
   backdrop.hidden = false;
 }
 
@@ -164,6 +180,7 @@ async function saveSettings(clearKey) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || '保存失败');
     cachedBoot.settings = data;
+    if (clearKey && document.getElementById('gs-in-model').disabled) await openSettingsModal();
     updateHeaderStatus({ hasKey: data.hasKey });
     document.getElementById('gs-in-key').value = '';
     msg.className = 'gs-msg';
@@ -222,4 +239,10 @@ export async function subscribeLabSync(onSync) {
 
 mountNavLinks();
 mountHeaderStatus(null);
+const topBar = document.querySelector('body > header');
+if (topBar) {
+  const measure = () => document.documentElement.style.setProperty('--lab-header-height', topBar.offsetHeight + 'px');
+  measure();
+  new ResizeObserver(measure).observe(topBar);
+}
 getBootstrap().then(mountHeaderStatus).catch(() => {});

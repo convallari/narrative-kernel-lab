@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>记忆与运行时架构台 · Narrative Kernel</title>
-  <script>document.documentElement.dataset.theme = localStorage.getItem('nkl-theme') || 'dark';</script>
+  <title>架构实验 · Narrative Kernel</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/nav.css">
   <link rel="stylesheet" href="/kernel-lab.css">
 </head>
@@ -16,9 +16,8 @@
     </div>
     <nav class="app-nav" aria-label="工作区导航"></nav>
     <div class="header-actions">
-      <button type="button" class="ghost-btn" id="btn-save-snap" title="将当前架构保存为快照版本，供 A/B 分叉对照实验使用">📸 存为对比快照</button>
+      <button type="button" class="ghost-btn" id="btn-save-snap" title="将当前架构保存为快照版本，供 A/B 分叉对照实验使用">保存快照</button>
       <button type="button" class="primary" id="btn-save-arch" title="保存当前架构并同步至游戏舞台 (Ctrl+S)">保存架构</button>
-      <a href="/stage" class="btn-go-play">进入游戏实测 →</a>
     </div>
   </header>
 
@@ -26,24 +25,24 @@
   <div class="studio-toolbar">
     <div class="st-left">
       <div class="seg-switch" role="tablist">
-        <button type="button" class="seg-btn active" data-mode="ide" id="tab-ide">🕸️ 架构画布与真源码</button>
-        <button type="button" class="seg-btn" data-mode="ab" id="tab-ab">⚔️ 时光分叉 A/B 实验</button>
-        <button type="button" class="seg-btn" data-mode="raw" id="tab-raw">{ } 架构蓝图 JSON</button>
+        <button type="button" class="seg-btn active" data-mode="ide" id="tab-ide">架构画布</button>
+        <button type="button" class="seg-btn" data-mode="ab" id="tab-ab">方案对比</button>
+        <button type="button" class="seg-btn" data-mode="raw" id="tab-raw">导入与导出</button>
       </div>
 
       <div class="preset-group">
-        <span class="tb-label">骨架：</span>
-        <button type="button" class="mini-pill" data-preset="minimal">⚡ 极简直连</button>
-        <button type="button" class="mini-pill" data-preset="dramatic">🎭 群像导演</button>
-        <button type="button" class="mini-pill" data-preset="reflective">🧠 回合后反思</button>
+        <span class="tb-label">架构预设</span>
+        <button type="button" class="mini-pill" data-preset="minimal">极简直连</button>
+        <button type="button" class="mini-pill" data-preset="dramatic">群像导演</button>
+        <button type="button" class="mini-pill" data-preset="reflective">回合后反思</button>
       </div>
     </div>
 
     <div class="st-lens">
-      <span class="tb-label">观测透镜 (r<span id="lens-rev">0</span> · ⏱<span id="lens-tick">0</span>刻)：</span>
+      <span class="tb-label">当前对局 (r<span id="lens-rev">0</span> · ⏱<span id="lens-tick">0</span>刻)：</span>
       <select id="lens-scene" class="compact-sel" title="切换当前游戏所在场景"></select>
       <select id="lens-actor" class="compact-sel" title="选择要透视其脑内检索结果的角色"></select>
-      <input id="lens-query" class="lens-input" type="text" value="银匣封条到底是谁动过的？" placeholder="输入测试台词，<100ms 实时联动检索筛选…">
+      <input id="lens-query" class="lens-input" type="text" value="银匣封条到底是谁动过的？" placeholder="输入台词预览记忆筛选">
       <button type="button" class="mini-pill" id="btn-step-world-tick" title="直接推演 +1 刻世界时钟，测试 Storylet 叙事节拍触发、场外焦点 NPC 自治与世界导演控场">⏩ +1 刻演化</button>
       <button type="button" class="mini-pill accent" id="btn-load-demo-world" title="载入包含多轮私密与公开对话的真实案件进度">载入多轮测试局</button>
     </div>
@@ -136,7 +135,7 @@
         </div>
 
         <div class="wb-foot">
-          <span id="ed-file-hint" class="foot-hint">正在编辑实际运行源码：每次改代码或拉线/断线均在右侧 <100ms 实时重算</span>
+          <span id="ed-file-hint" class="foot-hint">修改代码或连线后，右侧自动更新预览</span>
           <span id="ed-unsaved-tip" class="unsaved-tip" hidden>有未持久化改动（点右上角「保存架构」或按 Ctrl+S 同步到游戏）</span>
         </div>
       </div>
@@ -157,15 +156,15 @@
     <div class="ab-controls-card">
       <div class="ab-row">
         <label class="ab-field">
-          <span>历史时间锚点（基于真实对局快照，零人为篡改）</span>
+          <span>测试场景与进度</span>
           <select id="ab-rev-select"></select>
         </label>
         <label class="ab-field">
-          <span>方案 A（实验组）</span>
+          <span>方案 A</span>
           <select id="ab-arch-a"></select>
         </label>
         <label class="ab-field">
-          <span>方案 B（对照组）</span>
+          <span>方案 B</span>
           <select id="ab-arch-b"></select>
         </label>
         <label class="ab-field">
@@ -174,12 +173,14 @@
         </label>
       </div>
       <div class="ab-run-row">
-        <input id="ab-player-input" type="text" value="金掌柜，封条残片和碎银都找到了，昨晚灯台边那个人是不是你？" placeholder="输入同一句玩家台词，平行送入两套记忆与运行时架构…">
-        <button type="button" class="ghost-btn" id="btn-ab-dry">🔍 静态 Context 对比 (0ms · 无需 Key)</button>
-        <button type="button" class="primary" id="btn-ab-live">⚡ 平行调用 AI 实测回应对比</button>
+        <input id="ab-player-input" type="text" value="你还记得那天的事吗？" placeholder="输入同一句玩家台词，平行送入两套记忆与运行时架构…">
+        <button type="button" class="ghost-btn" id="btn-ab-dry">比较输入（无需密钥）</button>
+        <a class="ghost-btn" id="return-to-tests" href="/regression">批量回归测试</a>
+        <button type="button" class="primary" id="btn-ab-live">调用模型比较回答</button>
       </div>
     </div>
 
+    <div id="ab-summary" role="status"></div>
     <div id="ab-results" class="ab-results"></div>
   </main>
 

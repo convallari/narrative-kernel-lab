@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>进入游戏 · Narrative Kernel</title>
-  <script>document.documentElement.dataset.theme = localStorage.getItem('nkl-theme') || 'dark';</script>
+  <title>试玩调试 · Narrative Kernel</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/nav.css">
   <link rel="stylesheet" href="/stage.css">
 </head>
@@ -22,8 +22,8 @@
         <button id="btn-reset" type="button" class="mini-btn" title="重置回开局 r0">重置开局</button>
       </div>
       <div class="view-mode-switch" role="group" aria-label="视图模式">
-        <button id="btn-mode-player" type="button" class="active">🎮 玩家模式</button>
-        <button id="btn-mode-debug" type="button">🔧 调试模式</button>
+        <button id="btn-mode-player" type="button" class="active">玩家模式</button>
+        <button id="btn-mode-debug" type="button">调试模式</button>
       </div>
     </div>
   </header>
@@ -67,18 +67,20 @@
           </div>
         </div>
 
-        <!-- 未配 Key 时的温和提示条（配好 Key 后完全隐藏） -->
-        <div id="no-key-bar" class="no-key-bar" hidden>
-          <span>尚未配置 AI 模型密钥，暂无法自由对话。</span>
-          <div class="nk-actions">
-            <button type="button" id="btn-open-key" class="mini-btn primary">配置模型 Key</button>
-            <button type="button" id="btn-go-debug-sim" class="mini-btn">切到调试模式无模型演练</button>
-          </div>
+        <div class="turn-tools">
+          <select id="turn-mode" aria-label="对话方式" disabled>
+            <option value="local">本地预设</option>
+            <option value="ai">AI 自由对话</option>
+          </select>
+          <select id="hearing" aria-label="谁能听见" hidden></select>
+          <div id="suggestions" aria-label="点选填入示例"></div>
+          <button type="button" id="btn-open-key" class="mini-btn">配置 AI</button>
         </div>
-
+        <div id="dialogue" role="log" aria-label="本次对话" hidden></div>
+        <div id="s-notice" role="status" aria-live="polite">正在载入场景…</div>
         <form id="composer" class="composer">
-          <textarea id="player-input" rows="2" maxlength="4000" placeholder="输入你想说的话或采取的行动（Enter 发送）…"></textarea>
-          <button id="btn-send" type="submit" class="primary">发送</button>
+          <textarea id="player-input" aria-label="你的话或行动" disabled rows="2" maxlength="4000" placeholder="输入你想说的话或采取的行动（Enter 发送）…"></textarea>
+          <button id="btn-send" disabled type="submit" class="primary">发送</button>
         </form>
       </div>
     </section>
@@ -86,15 +88,15 @@
     <!-- 右栏：调试模式专属透视面板（玩家模式下完全隐藏） -->
     <aside class="inspector-dock" id="inspector-dock" aria-label="调试透视面板">
       <div class="dock-tabs" id="dock-tabs" role="tablist">
-        <button type="button" data-dtab="trace" class="active">⚡ 本轮管线</button>
-        <button type="button" data-dtab="memory">🧠 记忆槽透视</button>
-        <button type="button" data-dtab="timeline">⏪ 时光回退 (<span id="tl-rev-count">r0</span>)</button>
+        <button type="button" data-dtab="trace" class="active">本轮执行</button>
+        <button type="button" data-dtab="memory">角色记忆</button>
+        <button type="button" data-dtab="timeline">回退历史 (<span id="tl-rev-count">r0</span>)</button>
       </div>
       <div id="dock-body" class="dock-body"></div>
     </aside>
   </main>
 
-  <div id="s-notice" role="status" aria-live="polite">就绪</div>
+
 
   <script type="module" src="/stage.js"></script>
 </body>

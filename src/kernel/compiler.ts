@@ -1,5 +1,5 @@
 import type { IntentDraft, IntentEffect } from "./intent.ts";
-import type { NarrativeEventOrigin, WorldEffect, WorldProposal, WorldState } from "../core/types.ts";
+import type { NarrativeEvent, NarrativeEventOrigin, WorldEffect, WorldProposal, WorldState } from "../core/types.ts";
 
 export interface CompileIds {
   proposalId: string;
@@ -7,6 +7,7 @@ export interface CompileIds {
 }
 
 export interface CompileEventMeta {
+  readonly conversation?: Pick<NonNullable<NarrativeEvent["conversation"]>, "input" | "scope">;
   readonly origin?: NarrativeEventOrigin | undefined;
   readonly locationId?: string | undefined;
 }
@@ -171,6 +172,9 @@ export function compileIntent(
       witnessIds: draft.witnesses,
       public: draft.isPublic,
       summary: draft.summary,
+      ...(eventMeta?.conversation ? { conversation: {
+        ...eventMeta.conversation, presentActorIds: [...(state.activeScene?.presentActorIds ?? [])],
+      } } : {}),
       ...(eventMeta?.locationId ? { locationId: eventMeta.locationId } : {}),
       ...(eventMeta?.origin ? { origin: eventMeta.origin } : {}),
     },

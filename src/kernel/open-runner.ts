@@ -12,6 +12,7 @@ import type { StoryletSpec } from "../core/scenario-spec.ts";
 import { evaluateAndApplyStorylets, type TriggeredStoryletRecord } from "../core/storylets.ts";
 import type { CompileEventMeta } from "./compiler.ts";
 import { WorldEngineError } from "../core/errors.ts";
+import { actorCanObserve } from "../core/projection.ts";
 import {
   archModuleDomain,
   resolveArchitectureEdges,
@@ -462,6 +463,19 @@ export function dryRunArchitecturePreview(
         items = autoDeriveAuditItems(projected);
       }
 
+      // Existing saved blueprints only return the reply. Attach the player's
+      // words to recalled entries, never to the entire cast's context.
+      if (mod.id === "episodic_events" && Array.isArray(projected)) {
+        const exchanges = new Map(state.eventLog
+          .filter(e => e.conversation && actorCanObserve(e, targetActor))
+          .map(e => [e.revision, e]));
+        projected = projected.map(entry => {
+          if (!entry || typeof entry !== "object" || Array.isArray(entry) || typeof entry.revision !== "number") return entry;
+          const event = exchanges.get(entry.revision);
+          return event?.conversation && event.summary === entry.summary
+            ? { ...entry, playerInput: event.conversation.input } : entry;
+        });
+      }
       rawModuleOutputs[mod.id] = projected;
       nodeOutputs[mod.id] = projected;
 
@@ -751,6 +765,13 @@ export function executeOpenTurnDraft(
   readonly diff: readonly StateDiffEntry[];
 } {
   const present = state.activeScene?.presentActorIds ?? [];
+  if (eventMeta?.conversation) {
+    const here = actorsHere(state);
+    if (!here.includes(openDraft.primaryActor)) throw new Error("对话对象不在当前场景");
+    const listeners = eventMeta.conversation.scope === "private" ? [openDraft.primaryActor] : here;
+    openDraft = limitConversation(openDraft, listeners);
+    eventMeta = { ...eventMeta, locationId: state.playerLocationId };
+  }
   const coreRawEffects: Record<string, unknown>[] = [];
   const openActions: OpenActionPayload[] = [];
 
@@ -953,6 +974,34 @@ export function executeOpenTurnDraft(
     openActions,
     checks,
     diff,
+  };
+}
+
+function actorsHere(state: WorldState) {
+  // Abstract scenes such as the demo council have a roster but no map location.
+  if (!state.locations.includes(state.playerLocationId)) return state.activeScene?.presentActorIds ?? [];
+  const local = new Set(state.actors.filter(a => a.locationId === state.playerLocationId).map(a => a.actorId));
+  return (state.activeScene?.presentActorIds ?? []).filter(id => local.has(id));
+}
+
+// Freeze the audience before applying moves. A model may not broadcast a
+// conversation through a public flag, a witness list, or a secondary fact.
+function limitConversation(draft: OpenTurnDraft, listeners: readonly string[], reflection = false): OpenTurnDraft {
+  const effects = draft.effects.flatMap(ef => {
+    if (!ef || typeof ef !== "object") return [ef];
+    if (ef.type === "set_fact") {
+      const requested = Array.isArray(ef.audience) ? ef.audience : [];
+      const audience = listeners.filter(id => !requested.length || requested.includes(id));
+      return audience.length ? [{ ...ef, audience }] : [];
+    }
+    if (typeof ef.actor === "string" && !listeners.includes(ef.actor)) return [];
+    if (ef.type === "create_commitment" && (!listeners.includes(String(ef.issuer)) ||
+      (ef.recipient !== "player" && !listeners.includes(String(ef.recipient))))) return [];
+    return [ef];
+  });
+  return {
+    ...draft, isPublic: false, witnesses: [], effects,
+    audience: reflection ? [] : ["player", ...listeners.filter(id => id !== draft.primaryActor)],
   };
 }
 
@@ -1655,14 +1704,24 @@ export async function runOpenArchitectureTurn(
     chat?: OpenChatFn;
     actorNames?: Readonly<Record<string, string>>;
     preferredActorId?: ActorId;
+    /** Only an explicit whisper restricts who hears the exchange. */
+    privateTo?: ActorId;
     storylets?: readonly StoryletSpec[];
   },
 ): Promise<OpenRunResult> {
   validateArchitectureBlueprint(arch);
   const runChat = options?.chat ?? makeOpenChat(settings);
   const abort = options?.signal ?? AbortSignal.timeout(120000);
-  const present = state.activeScene?.presentActorIds ?? [];
+  const present = actorsHere(state);
   if (present.length === 0) throw new Error("当前场景没有在场角色，请先前往有角色的场景");
+  const line = playerInput.trimStart();
+  const privateTo = options?.privateTo;
+  const direct = privateTo ?? options?.preferredActorId ?? (present.length === 1 ? present[0] :
+    present.find(id => {
+      const name = options?.actorNames?.[id];
+      return name && line.startsWith(name) && /^[，,：:！!？?\s]|^$/.test(line.slice(name.length));
+    }));
+  if (direct && !present.includes(direct)) throw new Error("对话对象不在当前场景，请重新选择");
 
   const topo = analyzeTopology(arch);
   const nodeById = new Map(arch.pipelineNodes.map((n) => [n.id, n]));
@@ -1679,7 +1738,7 @@ export async function runOpenArchitectureTurn(
     playerInput,
     present,
     options?.actorNames,
-    options?.preferredActorId,
+    direct,
   );
   let plannedBeats: Array<{ actorId: ActorId; beat: string; tone: string; notes: string }> = [
     { actorId: selectedActor, beat: "自然直接回应玩家的话语与行动", tone: "", notes: "" },
@@ -1745,7 +1804,7 @@ export async function runOpenArchitectureTurn(
       const t0 = performance.now();
       let rawOut = "";
       let normOut = "";
-      if (node.enabled && !options?.preferredActorId) {
+      if (node.enabled && !direct) {
         const pubWorld = projectSystemWorld(state, DEFAULT_CONTEXT, "public");
         const sys = fillNodePrompt(node.prompt ?? "", state, present, { playerInput, modulePrompts: "" });
         const res = await runChat(
@@ -1764,7 +1823,7 @@ export async function runOpenArchitectureTurn(
       const routed = invokeHook<Record<string, unknown>, { selectedActor?: string; reason?: string }>(
         node.scriptCode,
         {
-          aiEnabled: Boolean(node.enabled && !options?.preferredActorId),
+          aiEnabled: Boolean(node.enabled && !direct),
           rawOutput: rawOut,
           normalizedRaw: normOut,
           playerInput,
@@ -1773,8 +1832,8 @@ export async function runOpenArchitectureTurn(
           env,
         },
       );
-      if (options?.preferredActorId && present.includes(options.preferredActorId)) {
-        selectedActor = options.preferredActorId;
+      if (direct) {
+        selectedActor = direct;
       } else if (routed?.selectedActor && present.includes(routed.selectedActor)) {
         selectedActor = routed.selectedActor;
       }
@@ -1793,11 +1852,16 @@ export async function runOpenArchitectureTurn(
 
     if (node.role === "director") {
       const t0 = performance.now();
+      if (direct) {
+        nodeTrace.push({ nodeId: node.id, role: node.role, name: node.name, status: "skipped",
+          durationMs: 0, summary: privateTo ? "私聊，仅对方听见并回应" : "由指定角色回应，其他在场者可听见" });
+        continue;
+      }
       let rawOut = "";
       let normOut = "";
       const maxBeats = Math.min(4, Math.max(1, node.maxBeats ?? 3));
       if (node.enabled) {
-        const omniWorld = projectSystemWorld(state, DEFAULT_CONTEXT, "omniscient");
+        const sharedWorld = projectSystemWorld(state, DEFAULT_CONTEXT, "public");
         const sys = fillNodePrompt(node.prompt ?? "", state, present, {
           playerInput,
           selectedActor,
@@ -1808,7 +1872,7 @@ export async function runOpenArchitectureTurn(
           node,
           [
             { role: "system", content: sys },
-            { role: "user", content: JSON.stringify({ playerInput, selectedActor, world: omniWorld }) },
+            { role: "user", content: JSON.stringify({ playerInput, selectedActor, world: sharedWorld }) },
           ],
           abort,
         );
@@ -1923,6 +1987,7 @@ export async function runOpenArchitectureTurn(
 
   for (let i = 0; i < plannedBeats.length; i++) {
     const beat = plannedBeats[i]!;
+    if (!actorsHere(currentState).includes(beat.actorId)) continue;
     const preview = dryRunArchitecturePreview(currentState, arch, {
       actorId: beat.actorId,
       playerInput,
@@ -1938,8 +2003,12 @@ export async function runOpenArchitectureTurn(
       ...(Object.keys(customUpstreamForActor).length > 0 ? { upstream: customUpstreamForActor } : {}),
     };
 
+    const actorPrompt = preview.systemPrompt + "\n本轮对话限于当前场景，isPublic 必须为 false。"
+      + (privateTo || present.length === 1 ? "只有你与玩家听见，audience 仅含 player，witnesses 为空。"
+        : "在场的人都听得见你和玩家的话。即使玩家点名，也只是请你回答。")
+      + "不要替其他人说话或改写他们的内心。";
     const messages: Array<{ role: "system" | "user"; content: string }> = [
-      { role: "system", content: preview.systemPrompt },
+      { role: "system", content: actorPrompt },
       { role: "user", content: JSON.stringify(userObj) },
     ];
 
@@ -1968,7 +2037,9 @@ export async function runOpenArchitectureTurn(
           throw new Error(`必须以角色 ${beat.actorId} 回应，却输出了 ${draftObj.primaryActor}`);
         }
         parsedOpenDraft = draftObj;
-        const ran = executeOpenTurnDraft(currentState, arch, draftObj, "actor_turn");
+        const ran = executeOpenTurnDraft(currentState, arch, draftObj, "actor_turn", {
+          conversation: { input: playerInput, scope: privateTo ? "private" : "scene" },
+        });
         execOut = ran;
         if (ran.turn.status === "accepted") break;
         messages.push({
@@ -1993,7 +2064,7 @@ export async function runOpenArchitectureTurn(
       phase: "actor_turn",
       actorId: beat.actorId,
       summary: parsedOpenDraft.summary,
-      systemPrompt: preview.systemPrompt,
+      systemPrompt: actorPrompt,
       projectedWorld: preview.assembledWorld,
       coreEffects: execOut.coreEffects,
       openActions: execOut.openActions,
@@ -2076,7 +2147,8 @@ export async function runOpenArchitectureTurn(
           env,
         });
         if (refDraft && Array.isArray(refDraft.effects) && refDraft.effects.length > 0) {
-          const refExec = executeOpenTurnDraft(currentState, arch, refDraft, "reflector");
+          if (refDraft.primaryActor !== targetActor) throw new Error("不能替其他角色写入反思");
+          const refExec = executeOpenTurnDraft(currentState, arch, limitConversation(refDraft, [targetActor], true), "reflector");
           if (refExec.turn.status === "accepted") {
             beatsTrace.push({
               beatIndex: beatsTrace.length + 1,

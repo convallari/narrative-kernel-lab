@@ -1,0 +1,65 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+process.env.NARRATIVE_LAB_DATA=await fs.mkdtemp(path.join(os.tmpdir(),'kernel-designer-'));
+delete process.env.NARRATIVE_MODEL_KEY;
+const {createLabServer}=await import('../src/lab/server.ts');
+const {server}=await createLabServer();
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({args:['--disable-background-networking']});
+try{
+  const baseURL='http://127.0.0.1:'+server.address().port;
+  const page=await browser.newPage({baseURL,viewport:{width:1366,height:768}});
+  await page.context().route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  page.on('dialog',d=>d.accept());
+  const get=sel=>page.locator(sel);
+  const click=sel=>get(sel).click({timeout:5000});
+  const ready=async count=>{
+    await page.waitForSelector('#verify[aria-busy="false"]');
+    if(count)assert.equal(await get('#total').textContent(),count);
+  };
+  await page.goto('/designer');await ready();
+  assert.equal(await get('#statement').inputValue(),'');
+  assert.equal(await get('#tests button').count(),0);
+  await click('#fill');await click('#generate');await ready('3 / 4');
+  await click('#compare');await get('.matrix').waitFor({timeout:10000});
+  assert.deepEqual(await get('.matrix > div').nth(5).locator('b').allTextContents(),['通过数','1 / 4','1 / 4','3 / 4']);
+  await get('[aria-label="采用所有人"]').click();await ready('1 / 4');
+  await click('#suggest');await click('#dialog .primary');await ready('3 / 4');
+  await click('#suggest');await click('#dialog .primary');await ready('4 / 4');
+  await click('#tests button:last-child');
+  assert.equal(await get('#strip button').count(),7);
+  await click('#challenge');await get('#dialog input').fill('我该去几楼？');await click('#dialog .primary');await click('#dialog .primary');await ready('4 / 5');
+  await click('#pin');await get('#dialog input').fill('答辩');await click('#dialog .primary');await ready('5 / 5');
+  await click('#undo');await ready('4 / 5');
+  await click('#pin');await get('#dialog input').fill('答辩');await click('#dialog .primary');await ready('5 / 5');
+  await click('#save');await get('#dialog input').fill('我的独立版本');await click('#dialog .primary');
+  const a=get('#dialog a').nth(1);await a.waitFor({timeout:6000});const canvas=await a.getAttribute('href');
+  const cross=await get('#dialog a:last-of-type').getAttribute('href');
+  await click('#dialog a:first-of-type');await get('#findings').waitFor({timeout:60000});
+  assert.equal(await get('#cases button').count(),5);
+  await page.goto('/regression');await get('#findings').waitFor({timeout:60000});
+  assert.equal(await get('#cases button').count(),5);
+  assert.match(await get('#suite option:checked').textContent(),/我的独立版本/);
+  await page.goto(cross);await get('#findings').waitFor({timeout:60000});
+  assert.equal(await get('#candidate option:checked').textContent(),'我的独立版本');
+  console.log(await get('#headline').textContent());
+  await page.goto(canvas);await get('#hdr-arch-name').getByText('我的独立版本').or(page.getByText('我的独立版本',{exact:true})).first().waitFor({timeout:8000});
+  await page.goto('/designer');await ready('5 / 5');
+  await click('#new');await click('#dialog .actions button:first-child');await ready();
+  await click('#add');
+  await get('[name=title]').fill('自定义 <例>');await get('[name=line]').fill('周五交付。');
+  await click('#test-form .primary');await get('#dialog').waitFor({state:'hidden'});await ready('1 / 1');
+  await click('#manage');await get('#dialog .project').getByRole('button',{name:'载入',exact:true}).click();await ready('5 / 5');
+  await click('#gs-theme-toggle');
+  for(const width of [375,390,768,1050,1280,1536]){
+    await page.setViewportSize({width,height:840});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width);
+  }
+  assert.deepEqual(errors,[]);
+  await assert.rejects(fs.access(path.join(process.env.NARRATIVE_LAB_DATA,'session-v1.json')));
+  console.log('Designer, suggestions, counterexample, custom, undo, snapshots, regression, canvas, session and responsive widths passed.');
+}finally{await browser.close();server.closeAllConnections();server.close();}

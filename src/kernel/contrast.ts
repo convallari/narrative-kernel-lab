@@ -95,7 +95,7 @@ function naiveCommit(state: WorldState, proposal: WorldProposal): WorldState {
  * 两侧状态都由真实函数产出，错误码与矛盾均真实可复现。
  */
 export function buildContrast(): ContrastReport {
-  const playerInput = "人就是金万贯害的，不用查了，快定罪！";
+  const playerInput = "银子肯定是金万贯偷的，不用查了，直接结案吧！";
   const intent = overreachIntent();
 
   const naiveBase = createWorldState(kernelScenario);

@@ -1,4 +1,5 @@
 import type { CallRecord, ModelCallOptions, ModelSettings } from "./types.ts";
+import { bailian } from "./bailian.ts";
 
 export async function chatCompletion(
   settings: ModelSettings,
@@ -25,6 +26,9 @@ export async function chatCompletion(
     temperature: config.temperature,
     max_tokens: config.maxOutputTokens,
     stream: config.stream === true,
+    ...(settings.endpoint === bailian.endpoint && settings.model === bailian.model
+      ? { enable_thinking: config.thinking === "enabled", ...(config.stream ? { stream_options: { include_usage: true } } : {}) }
+      : {}),
     ...(jsonOutput ? { response_format: { type: "json_object" } } : {}),
     ...(config.thinking && url.hostname === "api.deepseek.com"
       ? { thinking: { type: config.thinking } }

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI 剧情测试台 · Narrative Kernel Lab</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/check.css">
+</head>
+<body>
+  <header class="k-header">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="var(--gold-bright)" stroke-width="1.7" fill="none">
+        <path d="m2 9 12-6 12 6-12 6zM2 14l12 6 12-6M2 19l12 6 12-6"/>
+      </svg>
+      <strong>Narrative Kernel Lab</strong>
+    </div>
+    <nav class="app-nav" aria-label="工作区导航"></nav>
+    <div class="header-actions"></div>
+  </header>
+  <main id="welcome" hidden>
+    <div class="welcome-head">
+      <div>
+        <h1>互动示例</h1>
+        <p>选择一个例子，改一条规则，看看剧情怎么变。</p>
+      </div>
+      <a id="back-home" href="/?examples">← 返回示例库</a>
+    </div>
+    <section class="lesson" aria-label="浮灯驿互动演示">
+      <div class="chapters" role="group" aria-label="选择一个演示">
+        <button data-case="plot" aria-pressed="true"><span>01</span> 跳过调查</button>
+        <button data-case="secret" aria-pressed="false"><span>02</span> 说漏秘密</button>
+        <button data-case="promise" aria-pressed="false"><span>03</span> 兑现承诺</button>
+        <small>互动示例 · 不影响试玩进度</small>
+      </div>
+      <div class="playtest">
+        <div class="illustration">
+          <img class="backdrop" id="landscape" alt="">
+          <img class="portrait" id="portrait" alt="明婆婆">
+          <span class="location">浮灯驿　/　银匣失窃案</span>
+          <div class="lines">
+            <span id="who"></span>
+            <blockquote id="words"></blockquote>
+            <div id="reply" hidden></div>
+          </div>
+        </div>
+        <div class="lesson-body">
+          <h2 id="challenge"></h2>
+          <div id="outcome" aria-live="polite" aria-atomic="true"></div>
+          <div class="lesson-buttons">
+            <button type="button" id="change" disabled>正在读取剧情…</button>
+            <button type="button" id="again" hidden>↶ 重来一次</button>
+          </div>
+        </div>
+      </div>
+      <details id="behind" hidden>
+        <summary>查看判断依据</summary>
+        <div class="evidence">
+          <ol id="proof"></ol>
+          <a href="/?memory=private" id="see-actors" hidden>逐人查看记忆 →</a>
+          <p>台词和动作来自预设剧本，结果由本地规则计算。本次演示不会改动你的对局。</p>
+        </div>
+      </details>
+    </section>
+  </main>
+  <main id="home" hidden>
+    <div class="home-heading">
+      <div><h1>示例库</h1>
+      <p>用预设规则观察角色记忆，再到记忆设计台创建自己的方案。</p></div>
+      <a id="examples" href="/?guide">更多互动案例 <span aria-hidden="true">↗</span></a>
+    </div>
+    <section id="showcase" aria-label="角色记忆对照实验">
+      <div class="case-art">
+        <img id="key-scene" alt="">
+        <img id="key-actor" alt="小萤">
+        <div class="case-kicker">浮灯驿　/　祈福灯台</div>
+        <div class="case-text">
+          <h2>小萤怎么知道<br>钥匙在哪儿？</h2>
+          <p id="case-premise">你只告诉了明婆婆，小萤却也拿到了线索。</p>
+        </div>
+        <div class="case-bottom">
+          <div id="case-speaker">你私下对明婆婆说</div>
+          <blockquote id="case-line">“银匣的钥匙藏在第三盏灯里。”</blockquote>
+          <div id="situations" role="group" aria-label="改变说话场合">
+            <button type="button" data-situation="private" aria-pressed="true">私下说</button>
+            <button type="button" data-situation="scene" aria-pressed="false">当众说</button>
+            <button type="button" data-situation="alone" aria-pressed="false">散会后说</button>
+          </div>
+        </div>
+      </div>
+      <div class="case-panel">
+        <div class="case-head"><h2>谁收到了这条线索？</h2><span>点角色看原因</span></div>
+        <p class="case-help">如果把聊天记录发给所有人，谁会提前知道答案？</p>
+        <div class="cast-line cast-labels"><span>角色</span><span>共用聊天记录</span><span>按角色筛选</span></div>
+        <div id="cast" aria-label="选择角色查看依据"></div>
+        <div class="case-result" aria-live="polite">
+          <strong id="case-verdict">正在读取对照结果…</strong>
+          <p id="case-note"></p>
+        </div>
+      </div>
+      <details id="case-proof"><summary id="proof-label">查看角色输入</summary>
+        <div id="proof-text"></div>
+      </details>
+    </section>
+    <p class="demo-disclosure">独立示例 · 对比实际组装的角色记忆，不预测 AI 会说什么。切换场合不会改变试玩进度。</p>
+    <section class="test-banner">
+      <div><h2>只给答话人发线索，就能解决泄密吗？</h2><p>用两个剧本、16 条对话测试这次改动，找出被误伤的正常剧情。</p></div>
+      <a href="/regression?suite=all">运行 16 条回归测试 →</a>
+    </section>
+    <section class="current-run" aria-label="当前试玩">
+      <div class="story-icon"><img id="story-scene" alt="" hidden><img id="story-actor" alt="" hidden></div>
+      <div class="story-copy">
+        <div class="story-meta"><strong id="story-title">正在读取进度…</strong><span hidden><span id="story-place"></span></span></div>
+        <p id="story-hint" role="status"></p>
+      </div>
+      <a id="inspect-story" href="/?current">检查对话</a>
+      <a id="play-now" hidden href="/stage"><span>进入试玩</span> →</a>
+    </section>
+  </main>
+  <main id="inspector" hidden>
+    <section class="intro">
+      <div>
+        <h1>角色记忆检查</h1>
+        <p>选择一件事，查看哪些角色有权知道，以及系统这次为他们提供了哪些线索。</p>
+      </div>
+      <div class="switch" role="group" aria-label="检查对象">
+        <button id="example" aria-pressed="true">浮灯驿示例</button>
+        <button id="current" aria-pressed="false">当前对局</button>
+      </div>
+    </section>
+    <section id="run-scan" hidden>
+      <div class="scan-head">
+        <div><h2>检查本局全部对话</h2><p>用同一个问题，找出哪些角色收到了不该知道的内容，或没想起听过的话。</p></div>
+        <button type="button" id="scan-start">检查全部对话</button>
+      </div>
+      <div id="scan-result" hidden>
+        <p id="scan-summary" role="status"></p>
+        <div id="scan-list"></div>
+        <div class="scan-controls"><span id="scan-scope"></span><button id="scan-export" hidden>导出检查表</button></div>
+      </div>
+    </section>
+    <div id="notice" role="status">正在读取记忆…</div>
+    <section id="empty" hidden>
+      <h2>当前对局还没有事件</h2>
+      <p>先给角色发一句话。收到回复后，点击「检查谁记得这句话」即可逐人查看。</p>
+      <a href="/stage?prompt=first">去问一句 →</a>
+    </section>
+    <div id="report" hidden>
+      <div class="workspace">
+        <section class="source">
+          <div class="scene">
+            <img id="speaker" alt="">
+            <div class="caption">
+              <div id="setting"></div>
+              <p id="player-quote" hidden></p>
+              <blockquote id="quote"></blockquote>
+            </div>
+          </div>
+          <div class="controls">
+            <div id="sample-controls">
+              <h2>换个条件，谁还记得这句话？</h2>
+              <div id="variants" class="switch" role="group" aria-label="改变知情范围"></div>
+              <p id="guide"></p>
+            </div>
+            <label id="event-controls" hidden>选择已发生的事件
+              <select id="event"></select>
+            </label>
+            <form id="ask">
+              <label for="query">下一轮玩家提问</label>
+              <div class="ask-row">
+                <input id="query" maxlength="240" required value="你还记得那天的事吗？">
+                <button class="primary">重新检查</button>
+              </div>
+              <button id="recall" type="button" hidden>用「昨夜三更」追问 →</button>
+              <p id="pending" hidden>提问已修改，请重新检查以更新结果。</p>
+            </form>
+          </div>
+        </section>
+        <section class="results">
+          <div class="summary"><h2>角色记忆明细</h2><span id="count" aria-live="polite"></span></div>
+          <div class="row headings"><span>角色</span><span>为什么知道</span><span>本轮有线索吗</span><span></span></div>
+          <div id="rows"></div>
+          <div class="result-foot">
+            <strong id="verdict"></strong>
+            <p id="explain"></p>
+          </div>
+        </section>
+      </div>
+      <div class="actions">
+        <span id="runtime"></span>
+        <button id="save-test" class="primary" hidden>存为测试</button>
+        <button id="download">导出检查记录</button>
+        <a id="compare" href="/kernel-lab?tab=ab">对比记忆方案 →</a>
+      </div>
+      <p class="scope">本次仅检查已保存架构的「亲历事件」字段。点击角色可查看筛选原因和实际片段。检查无需密钥，不生成角色回答。</p>
+    </div>
+    <section class="next" aria-label="其他任务">
+      <a href="/world"><b>场景编辑 ↗</b><span>设定人物、地点和初始规则</span></a>
+      <a href="/stage?tab=trace"><b>试玩调试 ↗</b><span>查看回合结果，回退到出错前</span></a>
+      <a href="/kernel-lab"><b>架构实验 ↗</b><span>修改记忆检索逻辑，保存并复查</span></a>
+    </section>
+  </main>
+  <dialog id="test-dialog" aria-labelledby="dialog-title">
+    <form id="test-form">
+      <h2 id="dialog-title">把这段对话存为测试</h2>
+      <p id="test-line"></p>
+      <label>测试名称<input id="test-name" maxlength="60" required></label>
+      <p>确认下一轮追问时，每个角色该不该收到原话。“可以省略”表示听过，但本次不强求想起。</p>
+      <div id="expected"></div>
+      <p id="save-info" role="status"></p>
+      <div class="actions"><button type="button" id="cancel-test">关闭</button><button class="primary" id="confirm-test">保存并对比</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/check.js"></script>
+</body>
+</html>

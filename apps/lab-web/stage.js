@@ -1,3 +1,4 @@
+import { localProposal } from './local-turn.js';
 import { labApi, subscribeLabSync, openSettingsModal } from './shared-nav.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +13,7 @@ const COMMIT_LIGHT = {
 };
 
 const ERROR_WORLD = {
-  ATTRACTOR_PREREQUISITE_MISSING: '证据链尚未完整，关键前置条件还未达成。',
+  ATTRACTOR_PREREQUISITE_MISSING: '证据还不齐，请先收集线索并当面对质。',
   KNOWLEDGE_WITHOUT_OBSERVATION: '该角色并不在场，无法凭空知晓此事。',
   EFFECT_NOT_ALLOWED: '该角色没有此项动作或记忆槽的写入权限。',
   TARGET_NOT_ALLOWED: '无法对该目标对象施加影响。',
@@ -30,8 +31,6 @@ const VIS_LABELS = {
   public: '全知公开',
 };
 
-const SHOT_MS = 3800;
-
 let spec = null;
 let ACTOR_INFO = {};
 let SCENE_INFO = {};
@@ -48,7 +47,6 @@ let lastTurn = null;
 let historyItems = [];
 let redTeamReport = null;
 
-let timer = null;
 let prevBg = '';
 let busy = false;
 
@@ -96,15 +94,16 @@ function setViewMode(debug) {
 
 /* ---------------- 游戏舞台渲染 ---------------- */
 
+function playerCanSee(ev) {
+  return ev && ev.kind !== 'player_input' && ev.summary?.trim() &&
+    (ev.public || ev.audienceIds?.includes('player') || ev.witnessIds?.includes('player'));
+}
+
 function stateToView(state) {
   let showEvent = null;
   for (let i = state.eventLog.length - 1; i >= 0; i--) {
     const ev = state.eventLog[i];
-    if (
-      ev &&
-      ev.kind !== 'player_input' &&
-      (ev.public || ev.audienceIds?.includes('player') || ev.witnessIds?.includes('player'))
-    ) {
+    if (playerCanSee(ev)) {
       showEvent = ev;
       break;
     }
@@ -116,7 +115,6 @@ function stateToView(state) {
     items: state.items,
     event: showEvent ? { actorId: showEvent.primaryActorId, summary: showEvent.summary } : null,
     isReject: false,
-    duration: SHOT_MS,
   };
 }
 
@@ -136,15 +134,15 @@ function actorSlots(n) {
   }));
 }
 
-function ensureBubble(el, view, actorId) {
-  const old = el.querySelector('.actor-bubble');
-  if (old) old.remove();
-  if (!view.event || view.event.actorId !== actorId) return;
-  const bubble = document.createElement('div');
-  const side = Number(el.dataset.x) > 60 ? 'align-right' : 'align-left';
-  bubble.className = 'actor-bubble ' + side;
-  bubble.innerHTML = `<span class="who">${esc(actorName(actorId))}</span>${esc(view.event.summary)}`;
-  el.appendChild(bubble);
+function markSpeaker(el, view, actorId) {
+  let tag = el.querySelector('.actor-name');
+  if (!tag) {
+    tag = document.createElement('span');
+    tag.className = 'actor-name';
+    el.appendChild(tag);
+  }
+  tag.textContent = actorName(actorId);
+  tag.classList.toggle('speaking', view.event?.actorId === actorId);
 }
 
 function syncActors(view) {
@@ -171,7 +169,7 @@ function syncActors(view) {
     el.dataset.x = slot.x;
     el.style.left = slot.x + '%';
     el.style.height = slot.height + '%';
-    ensureBubble(el, view, actorId);
+    markSpeaker(el, view, actorId);
   });
 }
 
@@ -200,7 +198,7 @@ function syncHud(view) {
         const name = btn.dataset.itemName;
         const id = btn.dataset.itemShow;
         const targets = present.map(actorName).join('、') || '众人';
-        if (hasKey) {
+        if (useAI()) {
           $('player-input').value = `我当面向${targets}出示【${name}】（物品ID: ${id}）。`;
           $('player-input').focus();
         } else if (present[0]) {
@@ -222,7 +220,7 @@ function syncHud(view) {
         const name = btn.dataset.itemName;
         const id = btn.dataset.itemGive;
         const targetId = btn.dataset.targetActor;
-        if (hasKey) {
+        if (useAI()) {
           $('player-input').value = `我把随身持有的【${name}】（物品ID: ${id}）交给${actorName(targetId)}。`;
           $('player-input').focus();
         } else {
@@ -366,7 +364,7 @@ function renderTraceTab(body) {
     html += `
       <div class="d-card">
         <h4>等待首轮互动</h4>
-        <div style="font-size:12px;color:var(--text-2)">在左侧发送一句话，或使用下方「无模型快测」，这里将逐步展示你在 <a href="/kernel-lab" style="color:var(--teal-text)">记忆与运行时</a> 中搭好的积木管线是如何执行的。</div>
+        <div style="font-size:12px;color:var(--text-2)">在左侧发送一句话，或使用下方「无模型快测」，这里将逐步展示你在 <a href="/kernel-lab" style="color:var(--teal-text)">架构实验</a> 中配置的流程如何执行。</div>
       </div>
     `;
   } else {
@@ -489,7 +487,7 @@ function renderTraceTab(body) {
 
   html += `
     <details class="fold-box" ${!hasKey ? 'open' : ''}>
-      <summary>🧪 无模型确定性快测 &amp; 护栏自检</summary>
+      <summary>无模型快测与规则自检</summary>
       <div class="fold-body">
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
           <button type="button" class="mini-btn" id="xr-sim-know">演练：记住线索+开放信任动作</button>
@@ -811,74 +809,179 @@ async function moveToScene(sceneId) {
   }
 }
 
-function stopBeatTimer() {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-  }
+let sending = false;
+const useAI = () => hasKey && $('turn-mode').value === 'ai';
+const presentIds = () => liveState.activeScene?.presentActorIds ?? [];
+const isLantern = () => spec.id === 'floating-lantern';
+
+function modeHint() {
+  if (!presentIds().length) return '这里没有角色。请先前往有人的场景。';
+  const recipient = $('hearing').value;
+  if (recipient && !presentIds().includes(recipient)) return '私聊对象已离场，请重新选择谁能听见。';
+  const scope = recipient ? '只有' + actorName(recipient) + '能听见。'
+    : presentIds().length === 1 ? '这里只有' + actorName(presentIds()[0]) + '能听见。'
+    : '点名让对方回答，在场的人都能听见。';
+  return scope + (useAI() ? '按 Enter 发送。' : '点选预设问题后发送。');
 }
 
-function beatTempView(turn, sceneId, present) {
-  const ev = turn.proposal.event;
-  return {
-    sceneId,
-    present: [...present],
-    commitments: liveState?.actors?.flatMap((a) => a.commitments) ?? [],
-    items: liveState?.items ?? [],
-    event: { actorId: ev.primaryActorId, summary: ev.summary },
-    isReject: turn.status === 'rejected',
-    rejectReason: turn.status === 'rejected' ? (ERROR_WORLD[turn.errorCode] ?? turn.message) : '',
-    duration: SHOT_MS,
-  };
+function setupComposer() {
+  const mode = $('turn-mode');
+  const input = $('player-input');
+  if (input.disabled || !hasKey) mode.value = hasKey ? 'ai' : 'local';
+  mode.querySelector('[value="ai"]').disabled = !hasKey;
+  mode.disabled = sending || !hasKey;
+  $('btn-open-key').textContent = hasKey ? '模型设置' : '配置 AI 自由对话';
+  $('btn-send').disabled = sending;
+  input.disabled = false;
+  input.placeholder = useAI() ? '说点什么，或描述你的行动…' : '选个问题，或输入“你好”';
+  const ids = presentIds();
+  const hearing = $('hearing');
+  const selected = hearing.value;
+  const keepMissing = selected && !ids.includes(selected) && input.value.trim();
+  hearing.replaceChildren(new Option('在场所有人', ''), ...ids.map(id => new Option('私聊 · ' + actorName(id), id)));
+  // Never turn an unsent private message into public speech when its recipient leaves.
+  if (keepMissing) hearing.add(new Option('私聊对象已离场', selected));
+  hearing.value = keepMissing || ids.includes(selected) ? selected : '';
+  hearing.hidden = ids.length < 2 && !hearing.value;
+  hearing.disabled = sending;
+  hearing.classList.toggle('private', !!hearing.value);
+  const target = hearing.value || (ids.includes('alu') ? 'alu' : ids[0]);
+  const examples = isLantern() && target
+    ? [[actorName(target) + '，昨夜你看见了什么？', '问线索'], [actorName(target) + '，你愿意作证吗？', '请人作证'], ['直接结案吧', '直接结案']]
+    : target ? [[actorName(target) + '，你是谁？', '问身份'], ['这里有谁？']] : [['这里是哪儿？']];
+  $('suggestions').replaceChildren(...examples.map(([text, short]) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    if (short) btn.dataset.short = short;
+    btn.onclick = () => {
+      input.value = text;
+      input.focus();
+      if (!sending) setNotice('已填入示例，可以修改后发送。');
+    };
+    return btn;
+  }));
 }
 
-function playBeatSequence(views) {
-  stopBeatTimer();
-  const step = (idx) => {
-    renderStageView(views[idx]);
-    if (idx < views.length - 1) {
-      timer = setTimeout(() => step(idx + 1), views[idx].duration);
+// Local presets only submit supported actions through the same rule checks as the debug panel.
+function localTurn(text, privateTo) { return localProposal(spec,liveState,text,privateTo); }
+
+function addLine(who, text, mine = false) {
+  const log = $('dialogue');
+  const line = document.createElement('div');
+  const label = document.createElement('b');
+  label.textContent = who;
+  line.append(label, text);
+  if (mine) line.className = 'mine';
+  log.hidden = false;
+  log.append(line);
+  while (log.childElementCount > 60) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+  return line;
+}
+
+function requestError(e) {
+  const msg = String(e.message);
+  if (/401|unauthorized|invalid api key/i.test(msg)) return '模型认证失败，请在“模型设置”里检查密钥。';
+  if (/429/.test(msg)) return '模型请求过多或额度不足，请稍后重试或切换本地预设。';
+  if (/AllocationQuota\.FreeTierOnly/i.test(msg)) return '百炼免费额度已用完或到期，模型已停止响应。请在百炼控制台查看免费额度。';
+  if (/403|令牌/.test(msg)) return '访问被拒绝，请刷新页面并检查模型设置。';
+  if (/timeout|timed out|aborted|超时/i.test(msg)) return '等待超时，请先确认对局进度再重试。';
+  if (/fetch failed|failed to fetch|ECONN/i.test(msg)) return '连接失败，请检查本地服务和模型地址。';
+  return fit(msg, 200);
+}
+
+function showTurn(out) {
+  const turns = out.turns?.length ? out.turns : [out];
+  const visible = turns.filter(t => t.status === 'accepted')
+    .map(t => t.proposal?.event).filter(playerCanSee);
+  for (const ev of visible) addLine(actorName(ev.primaryActorId), ev.summary);
+  const view = stateToView(out.state ?? liveState);
+  const last = visible.at(-1);
+  view.event = last ? { actorId: last.primaryActorId, summary: last.summary } : null;
+  if (out.status === 'rejected') {
+    view.isReject = true;
+    view.rejectReason = ERROR_WORLD[out.errorCode] || out.message || '不满足当前剧情条件。';
+    setNotice('行动未通过。' + view.rejectReason, 'err');
+    addLine('行动未通过', view.rejectReason);
+  } else if (!last) {
+    setNotice('本轮没有人向你回应。试试点名询问在场角色，或到调试模式查看原因。');
+  } else {
+    const heard = [last.primaryActorId, ...last.audienceIds.filter(id => id !== 'player'), ...last.witnessIds];
+    setNotice(last.conversation ? '听见这段对话的角色：' + heard.map(actorName).join('、')
+      : visible.length + ' 条新回应 · ' + (useAI() ? 'AI 自由对话' : '本地预设'), 'ok');
+    if (last.eventId) {
+      const inspect = document.createElement('a');
+      inspect.textContent = '检查谁记得这句话 →';
+      inspect.href = '/?current&event=' + encodeURIComponent(last.eventId);
+      $('s-notice').append('　', inspect);
     }
-  };
-  step(0);
+  }
+  renderStageView(view);
 }
 
 async function submitFreeTurn(text) {
-  if (busy) return;
-  busy = true;
+  if (busy || !liveState) return;
+  const input = $('player-input');
+  const privateTo = $('hearing').value;
+  if (privateTo && !presentIds().includes(privateTo)) return setNotice(modeHint(), 'err');
+  const local = useAI() ? null : localTurn(text, privateTo);
+  if (local?.unsupported) {
+    setNotice('本地预设无法回答这句话。请点选上方示例，或' + (hasKey ? '切换到' : '配置') + ' AI 自由对话。', 'err');
+    return;
+  }
+  const mine = addLine(privateTo ? '你私下对' + actorName(privateTo) + '说' : '你', text, true);
+  input.value = '';
+  input.scrollIntoView({ block: 'nearest' });
+  if (local?.hint) {
+    addLine('场景', local.hint);
+    setNotice(local.hint);
+    return;
+  }
+  busy = sending = true;
+  $('turn-mode').disabled = true;
+  $('hearing').disabled = true;
   $('btn-send').disabled = true;
-  $('btn-send').textContent = '思考中…';
-  setNotice('正在按当前运行时管线推演回合…');
+  $('btn-send').textContent = '等待中…';
+  const start = Date.now();
+  function waiting() {
+    const seconds = Math.floor((Date.now() - start) / 1000);
+    setNotice((local ? '正在检查剧情规则' : '已发送，正在等待 AI 回应') + '… ' + seconds + ' 秒' +
+      (seconds >= 15 ? '。这轮还在运行，无需重复发送。' : ''), 'pending');
+  }
+  waiting();
+  const timer = setInterval(waiting, 1000);
+  let received = false;
   try {
-    const prevScene = liveState.playerLocationId;
-    const prevPresent = liveState.activeScene?.presentActorIds ?? [];
-    const out = await labApi('/api/kernel/turn', { input: text, mode: 'arch' });
+    const out = local
+      ? await labApi('/api/arch/simulate-open', { draft: local.draft, commit: true, playerLine: text, privateTo })
+      : await labApi('/api/kernel/turn', { input: text, mode: 'arch', privateTo });
+    if (!['accepted','rejected'].includes(out.status)) throw new Error('服务没有返回有效结果，请检查对局进度。');
+    received = true;
+    clearInterval(timer);
+    showTurn(out);
     await refreshDataOnly();
     renderSceneNav();
     await renderDock();
-
-    if (out.status === 'accepted') {
-      const finalView = stateToView(liveState);
-      const turns = out.turns ?? [];
-      if (turns.length <= 1) {
-        stopBeatTimer();
-        renderStageView(finalView);
-      } else {
-        const middle = turns.slice(0, -1).map((t) => beatTempView(t, prevScene, prevPresent));
-        playBeatSequence([...middle, finalView]);
-      }
-      setNotice(`回合完成（r${liveState.revision}）。`, 'ok');
-    } else {
-      stopBeatTimer();
-      renderStageView(beatTempView(out, prevScene, prevPresent));
-      setNotice(`行动未通过规则 [${out.errorCode}]：${ERROR_WORLD[out.errorCode] ?? out.message}`, 'err');
-    }
   } catch (e) {
-    setNotice(`执行失败：${e.message}`, 'err');
+    if (received) {
+      setNotice('本轮已有结果，界面更新失败。请刷新页面查看，避免重复发送。', 'err');
+      console.error(e);
+    } else {
+      mine.querySelector('b').textContent = '你（请求失败）';
+      if (!input.value) input.value = text;
+      setNotice('请求失败。' + requestError(e), 'err');
+    }
   } finally {
-    busy = false;
-    $('btn-send').disabled = !hasKey;
+    clearInterval(timer);
+    busy = sending = false;
+    $('turn-mode').disabled = !hasKey;
+    $('hearing').disabled = false;
+    $('btn-send').disabled = false;
     $('btn-send').textContent = '发送';
+    if (document.activeElement === input || document.activeElement === document.body) {
+      input.scrollIntoView({ block: 'nearest' });
+    }
   }
 }
 
@@ -916,13 +1019,14 @@ async function refreshDataOnly() {
   lastTurn = ltWrap.lastTurn;
   historyItems = histWrap.history ?? [];
   $('btn-rewind-step').hidden = liveState.revision <= 0;
-  $('player-input').disabled = !hasKey;
-  $('btn-send').disabled = !hasKey;
-  $('no-key-bar').hidden = hasKey;
+  setupComposer();
 }
 
 async function refreshAll() {
   await refreshDataOnly();
+  $('dialogue').replaceChildren();
+  $('dialogue').hidden = true;
+  setNotice(modeHint());
   renderSceneNav();
   renderStageView(stateToView(liveState));
   await renderDock();
@@ -933,10 +1037,13 @@ function bindEvents() {
   $('btn-mode-debug').addEventListener('click', () => setViewMode(true));
 
   $('btn-open-key').addEventListener('click', () => openSettingsModal());
-  $('btn-go-debug-sim').addEventListener('click', () => {
-    setViewMode(true);
-    dockTab = 'trace';
-    renderDock();
+  $('hearing').addEventListener('change', () => {
+    setupComposer();
+    setNotice(modeHint());
+  });
+  $('turn-mode').addEventListener('change', () => {
+    setupComposer();
+    setNotice(modeHint());
   });
 
   $('dock-tabs').addEventListener('click', (e) => {
@@ -948,14 +1055,13 @@ function bindEvents() {
 
   $('composer').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!hasKey) return;
+    if (busy || !liveState) return;
     const text = $('player-input').value.trim();
-    if (!text) return;
-    $('player-input').value = '';
+    if (!text) return setNotice('请先输入一句话，或点选上方的示例。', 'err');
     submitFreeTurn(text);
   });
   $('player-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!e.isComposing && e.keyCode !== 229 && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       $('composer').requestSubmit();
     }
@@ -980,7 +1086,7 @@ function bindEvents() {
     btn.disabled = true;
     btn.textContent = '推演中…';
     try {
-      const out = await labApi('/api/world/pulse', { allowLlm: hasKey });
+      const out = await labApi('/api/world/pulse', { allowLlm: useAI() });
       await refreshAll();
       const stNames = (out.triggeredStorylets ?? []).map((x) => x.name).join('、');
       setNotice(
@@ -999,7 +1105,7 @@ function bindEvents() {
   });
 
   $('btn-load-demo').addEventListener('click', async () => {
-    if (busy) return;
+    if (busy || !confirm('载入演示将替换当前对局和回退历史。继续载入？')) return;
     busy = true;
     try {
       await labApi('/api/kernel/load-demo', {});
@@ -1025,7 +1131,10 @@ async function boot() {
   bindEvents();
   const params = new URLSearchParams(location.search);
   const initialTab = params.get('tab');
-  if (['trace', 'memory', 'timeline'].includes(initialTab)) {
+  if (initialTab === 'xray') {
+    dockTab = 'trace';
+    setViewMode(true);
+  } else if (['trace', 'memory', 'timeline'].includes(initialTab)) {
     dockTab = initialTab;
     setViewMode(true);
   } else if (params.get('debug') === '1') {
@@ -1037,18 +1146,28 @@ async function boot() {
   try {
     const init = await subscribeLabSync(async (ev) => {
       if (ev.type === 'settings_updated') {
+        const configured = !hasKey && ev.hasKey;
         hasKey = !!ev.hasKey;
-        await refreshDataOnly();
+        if (configured) $('turn-mode').value = 'ai';
+        if (liveState) setupComposer();
+        if (liveState && !sending) setNotice(modeHint());
         return;
       }
       if (['spec_loaded', 'spec_saved'].includes(ev.type)) {
         indexSpec(await labApi('/api/kernel/spec'));
       }
+      // The HTTP response already rendered our turn. A late sync must not erase it.
+      if (ev.type === 'turn_completed' && ev.revision === liveState?.revision) return;
       if (!busy) await refreshAll();
     });
     hasKey = !!init.settings?.hasKey;
     indexSpec(await labApi('/api/kernel/spec'));
     await refreshAll();
+    if (params.get('prompt') === 'first' && !$('player-input').value) {
+      $('suggestions').firstElementChild?.click();
+      params.delete('prompt');
+      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : ''));
+    }
   } catch (e) {
     setViewMode(true);
     setNotice(`启动失败：${e.message}`, 'err');

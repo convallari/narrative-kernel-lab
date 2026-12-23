@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>记忆设计台 · Kernel Lab</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/nav.css">
+  <link rel="stylesheet" href="/designer.css">
+</head>
+<body>
+<header class="k-header">
+  <div class="brand"><svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true" stroke="var(--gold-bright)" stroke-width="2" stroke-linejoin="round" fill="none"><path d="m2 9 12-6 12 6-12 6zM2 14l12 6 12-6M2 19l12 6 12-6"/></svg><strong>Kernel Lab</strong></div>
+  <nav class="app-nav" aria-label="工作区导航"></nav><div class="header-actions"></div>
+</header>
+<main>
+  <section class="top">
+    <div>
+      <div class="name"><h1 id="name">我的记忆系统</h1><button class="plain" id="rename" aria-label="重命名方案" title="重命名">✎</button></div>
+      <p>设定 AI 角色可以读取的记忆，检查每次改动对下一轮输入的影响。</p>
+    </div>
+    <div class="tools">
+      <button id="manage">我的方案</button>
+      <button id="new">＋ 新建</button>
+      <button class="primary" id="save" disabled>保存版本</button>
+    </div>
+  </section>
+  <div class="mobile-switch"><a href="#rules">编辑规则</a><a id="to-tests" href="#verify">查看验证</a></div><div class="board">
+    <section class="panel" id="rules">
+      <div class="bar">
+        <h2>记忆规则</h2>
+        <div class="actions"><button id="undo" class="plain" disabled>↶ 撤销</button><button id="code" class="plain" disabled>查看源码</button></div>
+      </div>
+      <div class="paper">
+        <div class="node">
+          <div class="line"><h3><i>01</i>谁可以读取对话？</h3></div>
+          <div id="audience" class="segments" role="group" aria-label="对话读取范围">
+            <button data-value="shared">所有人</button><button data-value="speaker">只给答话人</button><button data-value="scoped">按在场与私聊</button>
+          </div>
+          <p id="scope-help"></p>
+        </div>
+        <div class="node">
+          <div class="line"><h3><i>02</i>保留最近的记忆</h3><output for="window" id="count"></output></div>
+          <input type="range" min="1" max="12" step="1" value="2" aria-label="近期记忆条数" id="window">
+          <p>每个角色只从可读取的记录里选取。</p>
+        </div>
+        <div class="node">
+          <div class="line"><h3><i>03</i>按提问召回旧事</h3><button type="button" class="toggle" role="switch" aria-label="按提问召回旧事" aria-checked="false" id="recall"></button></div>
+          <p>提问和旧记录有连续两个相同的字或字母时，优先带入。</p>
+          <div id="terms"></div>
+          <button class="plain" id="pin">＋ 设置常驻词</button>
+        </div>
+        <div class="node">
+          <div class="line"><h3><i>04</i>输出上限</h3><label>最多 <select id="limit" aria-label="输出条数上限"></select> 条</label></div>
+          <p>常驻词优先，其次是提问命中，最后按时间补足。</p>
+        </div>
+      </div>
+    </section>
+    <section class="panel" id="verify">
+      <div class="bar"><h2 id="verify-title">设计测试</h2><div class="actions"><button id="edit-suite" class="plain" hidden>管理测试</button><button id="add" class="minor">＋ 单独写一条</button></div></div>
+      <form id="quick" hidden>
+        <div class="line"><h2>用你的一句话，测试不同情形</h2><button type="button" class="plain" id="fill">填入示例</button></div>
+        <label>要记住的原话<input id="statement" maxlength="300" required placeholder="输入一条通知、约定或线索" autocomplete="off"></label>
+        <label>稍后怎么问？<input id="follow" maxlength="160" required placeholder="输入你会问角色的问题" autocomplete="off"></label>
+        <fieldset><legend>参与测试的角色</legend>
+          <div class="cast-inputs">
+            <label>答话人<input maxlength="20" value="甲" required></label>
+            <label>听众<input maxlength="20" value="乙" required></label>
+            <label>听众<input maxlength="20" value="丙" required></label>
+          </div>
+        </fieldset>
+        <fieldset id="conditions"><legend>选择测试，确认谁应该收到原话</legend>
+          <label><input type="checkbox" checked><b>私聊</b><span></span></label>
+          <label><input type="checkbox" checked><b>公开通知</b><span></span></label>
+          <label><input type="checkbox" checked><b>有人缺席</b><span></span></label>
+          <div class="line"><label><input type="checkbox" checked><b>隔轮追问</b><span></span></label>
+            <select id="gap" aria-label="追问间隔"></select></div>
+        </fieldset>
+        <div class="line"><p>每条测试都可以单独编辑。</p><button class="primary" id="generate">生成并验证</button></div>
+      </form>
+      <div class="summary" aria-live="polite">
+        <div><span class="big" id="total">…</span><span>测试通过</span></div>
+        <div><b id="leak">–</b><span>误收</span></div>
+        <div><b id="miss">–</b><span>漏发</span></div>
+        <div><b id="size">–</b><span title="所有测试中，每人每次获得的亲历事件平均条数，含间隔对话">人均输入条数</span></div>
+      </div>
+      <div id="status" role="status"></div>
+      <div id="tests" aria-label="选择测试"></div>
+      <div class="detail" id="detail" hidden>
+        <div class="line"><h3 id="test-title"></h3><button id="edit" class="plain">编辑测试</button></div>
+        <blockquote id="quote"></blockquote>
+        <p id="question"></p>
+        <div class="entry columns"><span>角色</span><span>预期</span><span>记忆写入</span><span>本轮输入</span><span>判断</span></div>
+        <div id="actors"></div>
+        <div id="why"></div><div id="strip" aria-label="记忆筛选轨迹"></div>
+        <details id="evidence"><summary id="evidence-label">查看输入依据</summary><pre id="actual"></pre></details>
+      </div>
+      <div class="bottom">
+        <button id="compare" class="minor" disabled>比较读取范围</button><button id="suggest" disabled>试算下一步</button><button id="challenge" disabled>找反例</button>
+        <button class="plain" id="delta" disabled></button>
+        <button id="retry" class="plain">重新验证 ↻</button>
+      </div>
+    </section>
+  </div>
+  <aside class="foot">
+    <span>仅在本机运行 · 检查亲历事件字段，不生成 AI 回答。</span>
+    <span><a href="/?current">检查试玩记录</a><a href="/kernel-lab">在画布中编程</a><a href="/regression">批量对比版本 ↗</a></span>
+  </aside>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="bar"><h2 id="dialog-title"></h2><button id="close" class="plain" aria-label="关闭">✕</button></div><div id="content"></div><p id="error" role="alert"></p></dialog>
+  <template id="test-editor">
+    <form id="test-form">
+      <label>测试名称<input name="title" maxlength="48" required></label>
+      <div class="pair"><label>说话方式<select name="scope"><option value="private">只对答话人说</option><option value="scene">对在场所有人说</option></select></label>
+      <label>追问前插入的公开对话轮数<input type="number" min="0" max="12" required name="gap"></label></div>
+      <label>要记住的原话<textarea name="line" maxlength="300" required rows="2" placeholder="填入你要验证的一句话"></textarea></label>
+      <details id="intervening"><summary>自定义中间对话（选填）</summary>
+        <label>每行一轮，向在场的人公开说出<textarea name="messages" maxlength="3612" rows="3" placeholder="例如，补充一条同主题的通知，观察它会不会挤掉原话。"></textarea></label>
+        <p id="message-count"></p>
+      </details>
+      <label>下一轮追问<input name="query" maxlength="160" required></label>
+      <div class="line"><h3>逐人设置预期</h3><button type="button" class="plain" id="add-person">＋ 添加角色</button></div>
+      <p>可以只保留一位角色。第一位是答话人。允许省略表示应该写入，但本轮可以不取出。禁止收到也禁止写入。</p>
+      <div id="people"></div>
+      <p>空余轮次用「进度记录」和编号补齐。中间对话的答复统一为「已更新」。本次验证不调用模型。</p>
+      <div class="actions end"><button class="primary">确认并验证</button></div>
+    </form>
+  </template>
+</main>
+<script type="module" src="/designer.js"></script>
+</body></html>

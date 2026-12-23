@@ -700,3 +700,19 @@ html[data-theme="dark"] .f-tab.active { background: var(--panel-2); }
   .ide-workspace { overflow: visible; }
   .workbench-split, .ab-results, .ab-row, .tpl-cards-grid { grid-template-columns: 1fr; }
 }
+
+.studio-toolbar:is([data-mode=ab],[data-mode=raw]) :is(.preset-group,.st-lens) { display:none; }
+.ab-field, .ab-col, .ab-run-row input { min-width:0; }
+.ab-col h3 { flex-wrap:wrap; gap:6px; }
+.ab-field select { max-width:100%; }
+.ab-row { grid-template-columns:repeat(3,minmax(0,1fr)) minmax(110px,.6fr); }
+#ab-summary { color:var(--teal-text); font-size:14px; overflow-wrap:anywhere; line-height:1.8; }
+@media(max-width:850px) {
+  .ab-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ab-run-row { flex-wrap:wrap; }
+  .ab-run-row input { flex-basis:100%; }
+  .ab-workspace { padding:10px; }
+  .ab-controls-card { padding:12px; }
+  .studio-toolbar { padding:6px 10px; }
+  .ab-results { grid-template-columns:minmax(0,1fr); }
+}

@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+process.env.NARRATIVE_LAB_DATA=await fs.mkdtemp(path.join(os.tmpdir(),'kernel-lab-parity-'));
+delete process.env.NARRATIVE_MODEL_KEY;
+const {createLabServer}=await import('../src/lab/server.ts');
+const {server}=await createLabServer();
+const browser=await chromium.launch();
+const errors=[];
+const record=process.argv.includes('--capture');
+const dir='output/edition/';
+if(record)await fs.mkdir(dir,{recursive:true});
+try{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const traces=[];
+  for(const offline of [true,false]){
+    const page=await browser.newPage({offline,viewport:{width:1440,height:940},deviceScaleFactor:record&&!offline?1.5:1,reducedMotion:'reduce'});
+    const trace=[];
+    page.setDefaultTimeout(15000);
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+    page.on('dialog',d=>d.accept());
+    if(offline)page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
+    const $=s=>page.locator(s);
+    const click=s=>$(s).click();
+    const frame=async(id,s='',target='')=>{
+      if(!record||offline)return;
+      await page.mouse.move(4,4);
+      await page.evaluate(()=>window.scrollTo(0,0));
+      if(s)await $(s).waitFor();
+      const box=target?await $(target).boundingBox():null;
+      await (s?$(s):page).screenshot({path:dir+id+'.png',animations:'disabled'});
+      if(box)console.log(id,Math.round(box.x+box.width/2),Math.round(box.y+box.height/2));
+    };
+    const ready=async total=>{
+      await $('#verify[aria-busy="false"]').waitFor();
+      if(!total)return;
+      assert.equal(await $('#total').textContent(),total);
+      const stats=await $('.summary').innerText();
+      const outcomes=await $('#tests button').evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label')));
+      trace.push({stats,outcomes,rows:await $('#actors').innerText(),why:await $('#why').innerText()});
+    };
+    await page.goto(offline?new URL('../output/release/Kernel-Lab.html',import.meta.url).href:origin+'/designer');
+    await ready();
+    assert.equal(await $('#statement').inputValue(),'');
+    for(const width of [360,390,768,960,1280,1440]){
+      await page.setViewportSize({width,height:940});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal scroll '+width);
+    }
+    await frame('empty','','#statement');
+    await $('#statement').fill('答辩改到图书馆三楼。');await $('#follow').fill('答辩在哪儿？');
+    await frame('write','','#generate');await frame('input','#quick');await frame('design','#rules');
+    await click('#generate');await ready('3 / 4');
+    await frame('scoped','','#compare');
+    await click('#compare');await $('.matrix').waitFor();
+    trace.push(await $('.matrix').innerText());
+    await frame('compare','','.matrix > div:nth-child(6)');await frame('grid','#dialog');
+    await click('[aria-label="采用所有人"]');await ready('1 / 4');
+    await frame('shared','','#actors button:nth-child(2)');await frame('leak','#detail');
+    await click('[data-value="speaker"]');await ready('1 / 4');
+    await click('#tests button:nth-child(2)');await frame('speaker','','#actors button:nth-child(2)');
+    await click('[data-value="scoped"]');await ready('3 / 4');
+    await click('#tests button:nth-child(4)');await frame('gap','','#recall');await frame('gapDetail','#detail');
+    await click('#recall');await ready('4 / 4');
+    await frame('recall','','#challenge');await frame('recallDetail','#detail');
+    await click('#challenge');await $('#dialog input').fill('我该去几楼？');await frame('rephrase','','#dialog .primary');
+    await click('#dialog .primary');await page.getByText('发现一条候选反例').waitFor();
+    await frame('challenge','','#dialog .primary');await frame('challengeDialog','#dialog');
+    await click('#dialog .primary');await ready('4 / 5');await frame('counter','','#pin');
+    await click('#pin');await $('#dialog input').fill('答辩');await frame('pin','','#dialog .primary');
+    await click('#dialog .primary');await ready('5 / 5');assert.equal(await $('#size').textContent(),'1.6');
+    await frame('passed','','#suggest');
+    await click('#suggest');await page.getByText('下一轮建议').waitFor({timeout:50000});
+    await frame('suggest','','#dialog .primary');await frame('improveDialog','#dialog');
+    await click('#dialog .primary');await ready('5 / 5');
+    assert.equal(await $('#size').textContent(),'0.8');
+    await frame('budget','','#save');await frame('budgetDetail','#verify');
+    await click('#save');await $('#dialog input').fill('答辩通知 V1');await click('#dialog .primary');
+    await page.getByText('继续编辑',{exact:true}).waitFor();await frame('saved','','#dialog .actions:last-child');await frame('saveDialog','#dialog');
+    const event=page.waitForEvent('download');await page.getByText('导出方案与测试',{exact:true}).click();
+    const file=await event;const data=JSON.parse(await fs.readFile(await file.path(),'utf8'));
+    trace.push(data);
+    await click('#close');
+    await click('#edit-suite');await page.getByText('从一句话批量添加').click();
+    await $('#statement').fill('周四交稿');await $('#follow').fill('截止时间呢？');
+    await click('#generate');await ready('8 / 9');await click('#tests button:last-child');await frame('newLine','#detail');await frame('newSuite','#verify');
+    await click('#new');await page.getByText('空白方案').click();await ready();
+    await click('#manage');await $('input[type=file]').setInputFiles({name:'design.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+    await $('#dialog').waitFor({state:'hidden'});await ready('5 / 5');
+    await click('#new');await page.getByText('空白方案').click();await ready();
+    await click('#add');await $('[name=title]').fill('个人助理');await $('[name=line]').fill('明天取书。');
+    await $('#people button').click();await click('#test-form .primary');await $('#dialog').waitFor({state:'hidden'});await ready('1 / 1');
+    traces.push(trace);
+    console.log(offline?'portable':'full',trace.map(s=>s.stats||s.name||s));
+    await page.close();
+  }
+  assert.deepEqual(traces[0],traces[1]);assert.deepEqual(errors,[]);
+  console.log('Standalone and full designer agree.');
+}finally{await browser.close();server.closeAllConnections();server.close();}

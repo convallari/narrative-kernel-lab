@@ -71,7 +71,7 @@ async function dispatch(
   });
 }
 
-test("本地服务：热更新配置与感知不丢进度、无模型草案直测、时光回退与 7 页面全通", async () => {
+test("本地服务：热更新配置与感知不丢进度、无模型草案直测、时光回退、独立示例与工作区路由", async () => {
   const { server } = await createLabServer();
 
   try {
@@ -91,12 +91,35 @@ test("本地服务：热更新配置与感知不丢进度、无模型草案直�
 
     const headers = { "X-Lab-Token": boot.token };
 
-    // 2. 三大正交工作区与共享模块返回 200，旧单功能切页全部平滑 302 重定向至对应页签
+    // 独立示例和方案对比共用同一份临时场景，不能替换当前进度。
+    const inspect = async (query: string) => {
+      const response = await dispatch(server, "/api/arch/memory-check?sample=later&query=" + encodeURIComponent(query), { headers });
+      assert.equal(response.status, 200);
+      return response.json<{ event: { eventId: string }; rows: { included: boolean }[] }>();
+    };
+    const ordinary = await inspect("你还记得吗？");
+    assert.equal(ordinary.event.eventId, "event.check");
+    assert.equal(ordinary.rows.filter(r => r.included).length, 0);
+    assert.equal((await inspect("昨夜三更发生了什么")).rows.filter(r => r.included).length, 2);
+    const fork = await dispatch(server, "/api/arch/ab-fork", {
+      headers, body: { sample: "later", actorId: "ying", playerInput: "昨夜三更", dryRunOnly: true },
+    });
+    assert.equal(fork.json<{ baseRevision: number }>().baseRevision, 7);
+    assert.equal((await dispatch(server, "/api/kernel/state", { headers })).json<{ revision: number }>().revision, 0);
+
+    // 2. 四个工作区与共享模块返回 200，旧单功能切页全部平滑 302 重定向至对应页签
     for (const page of [
       "/",
       "/world",
+      "/designer",
+      "/runtime.js",
+      "/runtime.css",
+      "/local-turn.js",
       "/kernel-lab",
       "/stage",
+      "/check.js",
+      "/check.css",
+      "/theme.js",
       "/shared-nav.js",
       "/build-templates.js",
     ]) {
@@ -212,6 +235,27 @@ test("本地服务：热更新配置与感知不丢进度、无模型草案直�
     const checkoutOut = checkoutRes.json<{ ok: boolean; revision: number }>();
     assert.equal(checkoutOut.ok, true);
     assert.equal(checkoutOut.revision, 0);
+
+    // Interactive restarts must not consume the save or lose the rewind history.
+    const openSession = async () => {
+      const { server: app } = await createLabServer({ persistSession: true });
+      const { token } = (await dispatch(app, "/api/bootstrap")).json<{ token: string }>();
+      return (route: string, body?: unknown) => dispatch(app, route, { headers: { "X-Lab-Token": token }, body });
+    };
+    const first = await openSession();
+    assert.equal((await first("/api/kernel/move", { sceneId: "bridge" })).status, 200);
+    const expected = (await first("/api/kernel/state")).json<{ revision: number }>();
+    assert.ok(expected.revision > 0);
+    const file = path.join(tempDir, "session-v1.json");
+    for (let i = 0; i < 80 && !(await fs.stat(file).catch(() => null)); i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    for (let i = 0; i < 2; i++) {
+      const restarted = await openSession();
+      assert.deepEqual((await restarted("/api/kernel/state")).json(), expected);
+      const timeline = (await restarted("/api/kernel/history")).json<{ history: { revision: number }[] }>();
+      assert.equal(timeline.history.some(s => s.revision === 0), true);
+    }
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
